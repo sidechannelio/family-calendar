@@ -175,8 +175,9 @@ can't.
 
 ### Statuses and parent review
 
-Each homework feed has a **Parent review** setting (Settings → Homework feeds; on by
-default). Hand-added items follow the student's feeds: reviewed unless every feed has it
+Each homework feed has a **Parent review** switch (Settings → Homework feeds; on by
+default, and changeable any time). Turning it off counts anything waiting for review on that
+feed as done. Hand-added items follow the student's feeds: reviewed unless every feed has it
 off.
 
 **Review off** (e.g. a college student): tapping an item marks it done, tapping again (or

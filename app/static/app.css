@@ -553,7 +553,18 @@ a.btn { text-decoration: none; display: inline-flex; align-items: center; gap: 8
 .review-row .hw-text { flex: 1; }
 .review-row .btn { font: inherit; font-weight: 650; cursor: pointer; }
 .completed .hw-item .btn-small { align-self: center; font: inherit; font-weight: 650; cursor: pointer; }
-.btn-toggle { min-width: 80px; }
-.btn-toggle.on { background: var(--accent); border-color: var(--accent); color: #fff; }
+.switch {
+  display: inline-flex; align-items: center; gap: 10px; min-height: 52px; padding: 0 4px;
+  background: none; border: 0; font: inherit; font-weight: 700; color: var(--text); cursor: pointer;
+}
+.switch-track {
+  position: relative; width: 64px; height: 36px; border-radius: 18px; background: #C9C3B9; flex: none;
+}
+.switch-knob {
+  position: absolute; top: 4px; left: 4px; width: 28px; height: 28px; border-radius: 50%; background: #fff;
+}
+.switch.on .switch-track { background: #2BA84A; }
+.switch.on .switch-knob { left: 32px; }
+.switch-hint { display: block; font-size: 0.8rem; }
 .add-ics .review-check { display: flex; align-items: center; gap: 12px; }
 .add-ics .review-check input { width: 32px; height: 32px; min-height: 0; margin: 0; display: inline; accent-color: var(--accent); }

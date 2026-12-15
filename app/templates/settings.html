@@ -103,10 +103,14 @@
           <td>{{ f.name }}</td>
           <td>{{ f.source }}</td>
           <td>
-            <form method="post" action="/settings/feeds/{{ f.id }}/review">
+            <form method="post" action="/settings/feeds/{{ f.id }}/review"{% if f.needs_review %} onsubmit="return confirm('Turn off parent review for {{ f.member_name }}’s {{ f.name }}? Checking an item will mark it done right away, and anything waiting for review counts as done.')"{% endif %}>
               {% if not f.needs_review %}<input type="hidden" name="review" value="1">{% endif %}
-              <button class="btn btn-toggle{% if f.needs_review %} on{% endif %}" aria-pressed="{{ 'true' if f.needs_review else 'false' }}" aria-label="Parent review for {{ f.member_name }}’s {{ f.name }}">{{ 'On' if f.needs_review else 'Off' }}</button>
+              <button class="switch{% if f.needs_review %} on{% endif %}" role="switch" aria-checked="{{ 'true' if f.needs_review else 'false' }}" aria-label="Parent review for {{ f.member_name }}’s {{ f.name }}">
+                <span class="switch-track" aria-hidden="true"><span class="switch-knob"></span></span>
+                <span class="switch-text">{{ 'On' if f.needs_review else 'Off' }}</span>
+              </button>
             </form>
+            <span class="hint switch-hint">{{ 'A parent checks finished work' if f.needs_review else 'Checking marks it done' }}</span>
           </td>
           <td class="status">
             {% if f.last_error %}<span class="error">{{ f.last_error }}</span><br>{% endif %}

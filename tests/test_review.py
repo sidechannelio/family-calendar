@@ -344,13 +344,31 @@ def test_settings_feed_review_switch(client, settings, monkeypatch):
         conn.execute("UPDATE members SET is_student = 1 WHERE name = 'Delta'")
     delta = conn.execute("SELECT id FROM members WHERE name = 'Delta'").fetchone()[0]
     r = client.post("/settings/feeds", data={"member": delta, "url": URL})  # box unticked
+    assert 'aria-checked="false"' in r.text
     assert conn.execute("SELECT needs_review FROM homework_feeds").fetchone()[0] == 0
     feed_id = re.search(r'action="/settings/feeds/(\d+)/review"', r.text)[1]
     r = client.post(f"/settings/feeds/{feed_id}/review", data={"review": "1"})
-    assert "Parent review turned on" in r.text
+    assert "Parent review turned on" in r.text and 'role="switch" aria-checked="true"' in r.text
     assert conn.execute("SELECT needs_review FROM homework_feeds").fetchone()[0] == 1
     client.post(f"/settings/feeds/{feed_id}/review")
     assert conn.execute("SELECT needs_review FROM homework_feeds").fetchone()[0] == 0
     client.post("/settings/feeds", data={"member": delta, "url": URL + "?2", "review": "1"})
     assert [r[0] for r in conn.execute("SELECT needs_review FROM homework_feeds ORDER BY id")
             ] == [0, 1]
+
+
+def test_turning_review_off_counts_waiting_work_as_done(db):
+    member_id, feed_id = student_feed(db)
+    with db:
+        db.execute("INSERT INTO homework (member_id, feed_id, item_key, source, title, due_date)"
+                   " VALUES (?, ?, 'canvas:x', 'canvas', 'Lab', '2026-12-14')",
+                   (member_id, feed_id))
+    (lab,) = panel(db).today
+    set_(db, lab, hw.SUBMITTED)
+    assert hw.review_count(db) == 1
+    hw.set_feed_review(db, feed_id, False, NOW)
+    lab = reload(db, lab)
+    assert lab.done and not lab.needs_review and hw.review_count(db) == 0
+    assert hw.history(db, lab)[0].by == "parent"
+    hw.set_feed_review(db, feed_id, True, NOW)
+    assert reload(db, lab).needs_review and reload(db, lab).done

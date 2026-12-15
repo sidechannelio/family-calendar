@@ -386,3 +386,32 @@ def ago(delta: timedelta) -> str:
     if hours < 48:
         return f"{hours} h ago"
     return f"{hours // 24} days ago"
+
+
+def set_feed_review(conn: sqlite3.Connection, feed_id: int, needs_review: bool,
+                    now: datetime) -> None:
+    """Turn parent review on or off for a feed. Turning it off counts work that was
+    waiting for review as done (the student said it was turned in); it's logged as the
+    parent's change."""
+    stamp = to_utc_str(now)
+    with conn:
+        conn.execute("UPDATE homework_feeds SET needs_review = ? WHERE id = ?",
+                     (int(needs_review), feed_id))
+        if needs_review:
+            return
+        waiting = conn.execute(
+            "SELECT st.member_id, st.item_key FROM homework h JOIN "
+            f"{_STATUS_JOIN} WHERE h.feed_id = ? AND st.status = '{SUBMITTED}'",
+            (feed_id,),
+        ).fetchall()
+        for member_id, item_key in waiting:
+            conn.execute(
+                "UPDATE homework_status SET status = ?, updated_at = ?, updated_by = ?"
+                " WHERE member_id = ? AND item_key = ?",
+                (COMPLETED, stamp, PARENT, member_id, item_key),
+            )
+            conn.execute(
+                "INSERT INTO homework_status_log (member_id, item_key, status, at, by)"
+                " VALUES (?, ?, ?, ?, ?)",
+                (member_id, item_key, COMPLETED, stamp, PARENT),
+            )

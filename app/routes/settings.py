@@ -21,6 +21,7 @@ from app.deps import get_db, get_settings, parent_state, require_parent, templat
 from app.google import auth
 from app.google.http import Transport
 from app.routes.parent import set_parent_cookie
+from app.services import homework as hw
 from app.services import members as people
 from app.services import parent, prefs
 from app.services.calendar import load_members
@@ -183,9 +184,7 @@ def set_feed_review(
     feed_id: int, review: str = Form(""), db: sqlite3.Connection = Depends(get_db),
 ) -> RedirectResponse:
     _require_feed(db, feed_id)
-    with db:
-        db.execute("UPDATE homework_feeds SET needs_review = ? WHERE id = ?",
-                   (int(bool(review)), feed_id))
+    hw.set_feed_review(db, feed_id, bool(review), datetime.now(UTC))
     return _back("Parent review turned " + ("on" if review else "off"), "feeds")
 
 
