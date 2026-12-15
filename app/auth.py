@@ -12,8 +12,8 @@ from fastapi import FastAPI
 
 from app.config import Settings
 
-# Paths that must stay reachable without auth (container health check, static assets).
-PUBLIC_PATHS = ("/healthz", "/static/")
+# Paths that must stay reachable without auth (container health check, static assets, icon).
+PUBLIC_PATHS = ("/healthz", "/static/", "/favicon.ico")
 
 
 def install_auth(app: FastAPI, settings: Settings) -> None:

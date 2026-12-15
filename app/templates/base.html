@@ -4,6 +4,8 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>{% block title %}Family Calendar{% endblock %}</title>
+  <link rel="icon" type="image/png" sizes="120x120" href="{{ url_for('static', path='img/family_calendar.png') }}">
+  <link rel="icon" sizes="32x32" href="/favicon.ico">
   <link rel="stylesheet" href="{{ url_for('static', path='app.css') }}">
 </head>
 <body data-timezone="{{ timezone }}">

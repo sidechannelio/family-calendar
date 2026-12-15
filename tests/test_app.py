@@ -65,3 +65,10 @@ def test_parse_members():
 def test_parse_members_rejects_bad_entries(raw):
     with pytest.raises(ValueError):
         parse_members(raw)
+
+
+def test_favicon(client):
+    r = client.get("/favicon.ico")
+    assert r.status_code == 200 and r.headers["content-type"] == "image/x-icon"
+    assert client.get("/static/img/family_calendar.png").status_code == 200
+    assert "family_calendar.png" in client.get("/week").text
