@@ -1,0 +1,87 @@
+"""Settings loaded from the environment / .env. Secrets use SecretStr so they never print."""
+
+from __future__ import annotations
+
+import re
+from dataclasses import dataclass
+from functools import cached_property
+from pathlib import Path
+from typing import Literal
+from zoneinfo import ZoneInfo
+
+from pydantic import SecretStr, field_validator
+from pydantic_settings import BaseSettings, SettingsConfigDict
+
+# Named colors chosen to stay distinguishable from across a room.
+PALETTE = {
+    "orange": "#F28C28",
+    "red": "#D7263D",
+    "blue": "#2E86DE",
+    "pink": "#E754A6",
+    "green": "#2BA84A",
+    "purple": "#8E44AD",
+    "teal": "#16A3A3",
+    "yellow": "#E8B500",
+}
+
+_HEX = re.compile(r"^#[0-9a-fA-F]{6}$")
+
+
+@dataclass(frozen=True)
+class MemberSpec:
+    name: str
+    color: str
+
+
+def parse_members(raw: str) -> list[MemberSpec]:
+    """Parse "Name:color,Name:color" into member specs, resolving palette names to hex."""
+    members = []
+    for part in raw.split(","):
+        part = part.strip()
+        if not part:
+            continue
+        name, sep, color = part.rpartition(":")
+        if not sep or not name.strip():
+            raise ValueError(f"FAMILY_MEMBERS entry {part!r} must look like Name:color")
+        color = color.strip()
+        hex_color = PALETTE.get(color.lower(), color)
+        if not _HEX.match(hex_color):
+            raise ValueError(f"Unknown color {color!r} for {name.strip()!r}")
+        members.append(MemberSpec(name.strip(), hex_color.upper()))
+    return members
+
+
+class Settings(BaseSettings):
+    model_config = SettingsConfigDict(env_file=".env", extra="ignore")
+
+    data_dir: Path = Path("./data")
+    app_timezone: str = "America/New_York"
+    family_members: str = "Parent One:orange,Parent Two:red,Child One:blue,Child Two:pink"
+    seed_sample_data: bool = True
+    auth_mode: Literal["none"] = "none"
+    canvas_ics_url: SecretStr = SecretStr("")
+    log_level: str = "info"
+
+    @field_validator("app_timezone")
+    @classmethod
+    def _valid_tz(cls, v: str) -> str:
+        ZoneInfo(v)
+        return v
+
+    @field_validator("family_members")
+    @classmethod
+    def _valid_members(cls, v: str) -> str:
+        parse_members(v)
+        return v
+
+    @cached_property
+    def tz(self) -> ZoneInfo:
+        return ZoneInfo(self.app_timezone)
+
+    @cached_property
+    def members(self) -> list[MemberSpec]:
+        return parse_members(self.family_members)
+
+    @property
+    def db_path(self) -> Path:
+        return self.data_dir / "calendar.db"

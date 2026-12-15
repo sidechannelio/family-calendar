@@ -1,0 +1,56 @@
+{% extends "base.html" %}
+{% block title %}Week of {{ range_label }}{% endblock %}
+{% block body %}
+<header class="topbar">
+  <div class="now">
+    <div class="clock" id="clock">{{ now_label }}</div>
+    <div class="now-date">{{ today.strftime('%A, %B') }} {{ today.day }}</div>
+  </div>
+  <nav class="weeknav" aria-label="Week navigation">
+    <a class="btn btn-icon" href="/week?start={{ prev_start }}" aria-label="Previous week">&#8249;</a>
+    <a class="btn{% if is_current_week %} active{% endif %}" href="/week">Today</a>
+    <a class="btn btn-icon" href="/week?start={{ next_start }}" aria-label="Next week">&#8250;</a>
+    <h1>{{ range_label }}</h1>
+  </nav>
+  <div class="views" role="group" aria-label="View">
+    <a class="btn active" href="/week">Week</a>
+    <span class="btn disabled" title="Coming soon">Month</span>
+  </div>
+</header>
+
+<ul class="legend">
+  {% for m in members %}<li style="--c: {{ m.color }}">{{ m.name }}</li>{% endfor %}
+  <li style="--c: #6B7280">Family</li>
+</ul>
+
+<main class="week">
+  {% for day in days %}
+  <section class="day{% if day.is_today %} today{% endif %}" aria-label="{{ day.date.strftime('%A, %B') }} {{ day.date.day }}">
+    <header class="day-head">
+      <span class="dow">{{ day.date.strftime('%a') }}</span>
+      <span class="dom">{{ day.date.day }}</span>
+    </header>
+    <div class="day-body">
+      {% for item in day.all_day %}
+      <div class="chip" style="--c: {{ item.event.color }}">
+        <span class="title">{{ item.event.title }}</span>
+        {% if item.label %}<span class="time">{{ item.label }}</span>{% endif %}
+      </div>
+      {% endfor %}
+      {% for item in day.timed %}
+      <div class="event" style="--c: {{ item.event.color }}">
+        <span class="time">{{ item.label }}</span>
+        <span class="title">{{ item.event.title }}</span>
+        {% if item.event.location %}<span class="loc">{{ item.event.location }}</span>{% endif %}
+      </div>
+      {% endfor %}
+    </div>
+  </section>
+  {% endfor %}
+
+  <aside class="homework" aria-label="Homework">
+    <h2>Homework</h2>
+    <p class="placeholder">Canvas assignments will show here: overdue, due today and this week.</p>
+  </aside>
+</main>
+{% endblock %}

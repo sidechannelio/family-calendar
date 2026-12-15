@@ -1,0 +1,35 @@
+[project]
+name = "family-calendar"
+version = "0.1.0"
+description = "Self-hosted family wall calendar"
+requires-python = ">=3.12"
+dependencies = [
+    "fastapi>=0.168.1",
+    "jinja2>=3.1.6",
+    "pydantic-settings>=2.16.4",
+    "uvicorn>=0.57.0",
+]
+
+[dependency-groups]
+dev = [
+    "httpx2>=2.18.1",
+    "pytest>=9.2.0",
+    "ruff>=0.17.7",
+    "time-machine>=3.6.0",
+]
+
+[tool.uv]
+package = false
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+
+[tool.ruff]
+line-length = 100
+target-version = "py312"
+
+[tool.ruff.lint]
+select = ["E", "F", "I", "UP", "B"]
+
+[tool.ruff.lint.flake8-bugbear]
+extend-immutable-calls = ["fastapi.Depends", "fastapi.Query"]

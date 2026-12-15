@@ -1,0 +1,27 @@
+services:
+  calendar:
+    build: .
+    image: family-calendar:latest
+    container_name: family-calendar
+    restart: unless-stopped
+    env_file:
+      - path: .env
+        required: false
+    environment:
+      DATA_DIR: /data
+      TZ: America/New_York
+    ports:
+      - "8765:8765"
+    volumes:
+      - calendar-data:/data
+    # Shares homeserver with Jellyfin etc.; this app idles well under 100 MB.
+    mem_limit: 256m
+    cpus: 0.5
+    logging:
+      driver: json-file
+      options:
+        max-size: "5m"
+        max-file: "3"
+
+volumes:
+  calendar-data:
