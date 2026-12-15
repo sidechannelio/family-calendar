@@ -1,4 +1,4 @@
-// Keep the clock current, the page fresh, and handle homework actions without a framework.
+// Keep the clock current, the page fresh, and handle sheets and actions without a framework.
 (function () {
   "use strict";
   var tz = document.body.dataset.timezone || undefined;
@@ -27,6 +27,11 @@
   function swap(url, init) {
     return fetch(url, init).then(function (resp) {
       if (!resp.ok) throw new Error("HTTP " + resp.status);
+      // A change that affects the whole page (e.g. a calendar event saved): redraw it.
+      if (resp.headers.get("X-Reload")) {
+        window.location.reload();
+        return "";
+      }
       return resp.text();
     }).then(function (html) {
       var tpl = document.createElement("template");
@@ -49,7 +54,7 @@
   }
 
   document.addEventListener("click", function (e) {
-    var el = e.target.closest("[data-post], [data-open], [data-close]");
+    var el = e.target.closest("[data-post], [data-get], [data-open], [data-close]");
     if (!el) return;
     if (el.dataset.open) {
       var dlg = document.getElementById(el.dataset.open);
@@ -58,8 +63,16 @@
         form.reset();
         form.classList.remove("failed");
       }
-      if (el.dataset.load) swap(el.dataset.load);
+      if (el.dataset.load) {
+        var body = dlg.querySelector("[data-body]");
+        if (body) body.innerHTML = '<p class="hint">Loading…</p>';
+        swap(el.dataset.load);
+      }
       dlg.showModal();
+      return;
+    }
+    if (el.dataset.get) {
+      swap(el.dataset.get);
       return;
     }
     if (el.hasAttribute("data-close")) {
@@ -78,10 +91,17 @@
     var form = e.target;
     if (!form.dataset.swap) return;
     e.preventDefault();
+    var dlg = form.closest("dialog");
+    var submit = form.querySelector("[type=submit]");
+    if (submit) submit.disabled = true;
     postAndSwap(form.action, new FormData(form)).then(function () {
-      form.closest("dialog").close();
+      // If the form itself was swapped out, the server sent it back (e.g. with an error
+      // message), so keep the sheet open; otherwise the action is done.
+      if (document.body.contains(form) && dlg) dlg.close();
+      if (submit) submit.disabled = false;
     }).catch(function () {
       form.classList.add("failed");
+      if (submit) submit.disabled = false;
     });
   });
 })();

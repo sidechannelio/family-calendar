@@ -1,0 +1,26 @@
+<div id="event-sheet-body" class="event-detail">
+  <div class="event-detail-head" style="--c: {{ event.color or (member.color if member else '#6B7280') }}">
+    <span class="event-dot" aria-hidden="true"></span>
+    <h2>{{ event.title }}</h2>
+  </div>
+  <p class="event-when">{{ when }}</p>
+  {% if event.series_id %}<p class="hint">Repeating event</p>{% endif %}
+  {% if event.location %}<p>📍 {{ event.location }}</p>{% endif %}
+  <p class="hint">{{ calendar_name }}{% if member %} · {{ member.name }}{% endif %}{% if not editable %} · read-only here{% endif %}</p>
+
+  <div class="sheet-actions">
+    {% if editable %}
+      {% if event.series_id %}
+        <button type="button" class="btn" data-post="/events/{{ event.id }}/delete?scope=series"
+                data-confirm="Delete EVERY event in this repeating series?">Delete series</button>
+        <button type="button" class="btn" data-post="/events/{{ event.id }}/delete"
+                data-confirm="Delete just this one event?">Delete this one</button>
+      {% else %}
+        <button type="button" class="btn" data-post="/events/{{ event.id }}/delete"
+                data-confirm="Delete “{{ event.title }}”?">Delete</button>
+      {% endif %}
+      <button type="button" class="btn" data-get="/events/{{ event.id }}/edit">Edit</button>
+    {% endif %}
+    <button type="button" class="btn active" data-close>Close</button>
+  </div>
+</div>

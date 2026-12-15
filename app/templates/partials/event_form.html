@@ -1,0 +1,69 @@
+<div id="event-sheet-body">
+  {% if not calendars and not event %}
+    <h2>Add event</h2>
+    <p>Connect Google Calendar in Settings to add events from here.</p>
+    <div class="sheet-actions">
+      <a class="btn" href="/settings">Settings</a>
+      <button type="button" class="btn active" data-close>Close</button>
+    </div>
+  {% else %}
+  <form method="post" action="{{ '/events/%d' % event.id if event else '/events' }}" data-swap="event-sheet-body" class="event-form">
+    <h2>{{ 'Edit event' if event else 'Add event' }}</h2>
+    {% if error %}<p class="error">{{ error }}</p>{% endif %}
+
+    {% if event and event.series_id %}
+    <fieldset class="scope">
+      <legend>This is a repeating event. Change…</legend>
+      <label><input type="radio" name="scope" value="one"{% if scope != 'series' %} checked{% endif %}> Only this event</label>
+      <label><input type="radio" name="scope" value="series"{% if scope == 'series' %} checked{% endif %}> Every event in the series</label>
+    </fieldset>
+    {% endif %}
+
+    <label>Title
+      <input name="title" required maxlength="200" autocomplete="off" value="{{ values.title }}">
+    </label>
+
+    {% if not event %}
+    <label>Calendar
+      <select name="calendar_id">
+        {% for cal in calendars %}
+        <option value="{{ cal.id }}"{% if cal.id == values.calendar_id %} selected{% endif %}>{{ cal.summary }}</option>
+        {% endfor %}
+      </select>
+    </label>
+    {% endif %}
+
+    <label class="check"><input type="checkbox" name="all_day"{% if values.all_day %} checked{% endif %}> All day</label>
+
+    <div class="field-grid">
+      <label>Starts <input type="date" name="start_date" required value="{{ values.start_date }}"></label>
+      <label class="time-field">at <input type="time" name="start_time" step="300" value="{{ values.start_time }}"></label>
+      <label>Ends <input type="date" name="end_date" required value="{{ values.end_date }}"></label>
+      <label class="time-field">at <input type="time" name="end_time" step="300" value="{{ values.end_time }}"></label>
+    </div>
+
+    <label>Location <span class="optional">(optional)</span>
+      <input name="location" maxlength="200" autocomplete="off" value="{{ values.location }}">
+    </label>
+
+    <fieldset class="colors">
+      <legend>Color</legend>
+      <label class="swatch-pick" title="Calendar or person color">
+        <input type="radio" name="color" value=""{% if not values.color_id %} checked{% endif %}>
+        <span class="swatch-default">Default</span>
+      </label>
+      {% for cid, name, hex in colors %}
+      <label class="swatch-pick" title="{{ name }}" style="--c: {{ hex }}">
+        <input type="radio" name="color" value="{{ cid }}" aria-label="{{ name }}"{% if values.color_id == cid %} checked{% endif %}>
+        <span class="swatch-dot"></span>
+      </label>
+      {% endfor %}
+    </fieldset>
+
+    <div class="sheet-actions">
+      <button type="button" class="btn" {% if event %}data-get="/events/{{ event.id }}"{% else %}data-close{% endif %}>Cancel</button>
+      <button type="submit" class="btn active">{{ 'Save' if event else 'Add' }}</button>
+    </div>
+  </form>
+  {% endif %}
+</div>

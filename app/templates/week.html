@@ -7,6 +7,7 @@
     <a class="btn btn-icon" href="/week?start={{ next_start }}" aria-label="Next week">&#8250;</a>
     <h1>{{ range_label }}</h1>
   </nav>
+  <button type="button" class="btn" data-open="event-sheet" data-load="/events/new?date={{ today.isoformat() }}">+ Event</button>
   <div class="views" role="group" aria-label="View">
     <a class="btn active" href="/week">Week</a>
     <span class="btn disabled" title="Coming soon">Month</span>
@@ -23,26 +24,31 @@
 <main class="week">
   {% for day in days %}
   <section class="day{% if day.is_today %} today{% endif %}" aria-label="{{ day.date.strftime('%A, %B') }} {{ day.date.day }}">
-    <header class="day-head">
+    <button type="button" class="day-head" data-open="event-sheet" data-load="/events/new?date={{ day.date.isoformat() }}" aria-label="Add an event on {{ day.date.strftime('%A') }}">
       <span class="dow">{{ day.date.strftime('%a') }}</span>
       <span class="dom">{{ day.date.day }}</span>
-    </header>
+      <span class="day-add" aria-hidden="true">+</span>
+    </button>
     <div class="day-body">
       {% for item in day.all_day %}
-      <div class="chip" style="--c: {{ item.event.color }}">
+      <button type="button" class="chip" style="--c: {{ item.event.color }}; --ink: {{ item.event.ink }}" data-open="event-sheet" data-load="/events/{{ item.event.id }}">
         <span class="title">{{ item.event.title }}</span>
         {% if item.label %}<span class="time">{{ item.label }}</span>{% endif %}
-      </div>
+      </button>
       {% endfor %}
       {% for item in day.timed %}
-      <div class="event" style="--c: {{ item.event.color }}">
+      <button type="button" class="event" style="--c: {{ item.event.color }}" data-open="event-sheet" data-load="/events/{{ item.event.id }}">
         <span class="time">{{ item.label }}</span>
         <span class="title">{{ item.event.title }}</span>
         {% if item.event.location %}<span class="loc">{{ item.event.location }}</span>{% endif %}
-      </div>
+      </button>
       {% endfor %}
     </div>
   </section>
   {% endfor %}
 </main>
+
+<dialog id="event-sheet" class="sheet">
+  <div id="event-sheet-body" data-body></div>
+</dialog>
 {% endblock %}

@@ -6,8 +6,8 @@
 | 2 | Canvas homework: 30-min feed sync, UID-keyed check-offs, stale-data notice, manual assignments | Done |
 | 3 | Google Calendar read-only: OAuth, calendar picker, per-person colors, incremental sync | Done |
 | 4 | Separate Calendar and Homework pages; add calendars from .ics links/files in Settings | Done |
-| 5 | Google Calendar two-way: add/edit/delete; recurring edits default to one occurrence | Next |
-| 6 | Kiosk: Pi 3 setup script (autostart, hidden cursor, on-screen keyboard, screen schedule) | |
+| 5 | Google Calendar two-way: add/edit/delete; recurring edits default to one occurrence; Google event colors | Done |
+| 6 | Kiosk: Pi 3 setup script (autostart, hidden cursor, on-screen keyboard, screen schedule) | Next |
 | 7 | Deploy and harden: Arcane stack on homeserver, Cloudflare Access, DB backups | |
 
 ## Decisions
@@ -26,6 +26,8 @@
 - Plain JS (`app/static/app.js`) swaps panel fragments; htmx not needed so far.
 - Completed assignments sheet (✓ Done) is the way to undo a mistaken check, since checked
   past-due items otherwise drop off the panel.
+- Two-way edits target Google's instance id for a single occurrence and the recurring
+  master only when "Every event in the series" is chosen explicitly.
 - Google API is called over plain HTTPS (`app/google/`), no Google client libraries.
 - Recurring events are expanded locally from RRULEs (not `singleEvents=true`), so incremental
   sync tokens work and infinite series stay bounded to the display window.
@@ -40,8 +42,11 @@
 - Canvas feed has no submission status: on first sync, a month of past items show as
   overdue until checked off (limited to HOMEWORK_OVERDUE_DAYS).
 - Sample events: turn off with SEED_SAMPLE_DATA=false once Google is connected.
-- Per-person colors come from FAMILY_MEMBERS; calendars map to people in Settings. Events on
-  the shared "Family" calendar all show in the Family color (no per-event person yet).
+- Colors: Google event color > person color (FAMILY_MEMBERS) > Google calendar color for
+  "Family" calendars. Events on the shared Family calendar without their own color use the
+  Family calendar's Google color (purple), not gray.
+- Recurring "this and following events" isn't offered (only one / whole series).
+- Edits are last-write-wins (no etag check).
 - Declined invitations still show (attendee status isn't used yet).
 - Hosting: GitHub repo; decide GHCR image vs. build on homeserver before M7.
 - Public release: adding .ics links from Settings means the server fetches user-supplied

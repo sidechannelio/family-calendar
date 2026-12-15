@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import copy
 import itertools
+from datetime import date, datetime, timedelta
 from urllib.parse import unquote
 
 from app.google.auth import API_BASE, REVOKE_URL, TOKEN_URL
@@ -27,6 +28,8 @@ class FakeGoogle:
         self.issue_sync_tokens = True
         self.refresh_ok = True
         self.fail_events = False
+        self.read_only: set[str] = set()
+        self._new_ids = itertools.count(1)
         self.reject_tokens_for: set[str] = set()
         self.calls: list[tuple[str, str, dict]] = []
         self._token_n = itertools.count(1)
@@ -61,11 +64,91 @@ class FakeGoogle:
         path = url[len(API_BASE):]
         if path == "/users/me/calendarList":
             return Response(200, {"items": copy.deepcopy(self.calendars)})
-        if path.startswith("/calendars/") and path.endswith("/events"):
+        if path.startswith("/calendars/") and "/events" in path:
             if self.fail_events:
                 raise OSError("network unreachable")
-            return self._events(unquote(path[len("/calendars/"):-len("/events")]), params)
+            cal_part, _, tail = path[len("/calendars/"):].partition("/events")
+            cal = unquote(cal_part)
+            if cal in self.read_only:
+                if method != "GET":
+                    return Response(403, {"error": {"message": "Forbidden"}})
+            if not tail:
+                if method == "POST":
+                    return self._create(cal, json_body or {})
+                return self._events(cal, params)
+            event_id = unquote(tail.lstrip("/"))
+            if method == "PATCH":
+                return self._patch(cal, event_id, json_body or {})
+            if method == "DELETE":
+                return self._delete(cal, event_id)
         return Response(404, {"error": {"message": "not found"}})
+
+    # --- writes (mirroring how Google treats instance ids of recurring events) ---
+
+    def _create(self, cal: str, body: dict) -> Response:
+        item = {"id": f"new{next(self._new_ids)}", **body}
+        self.put(cal, item)
+        return Response(200, item)
+
+    def _patch(self, cal: str, event_id: str, body: dict) -> Response:
+        if event_id in self.events[cal]:
+            _, item = self.events[cal][event_id]
+            if item["status"] == "cancelled":
+                return Response(404, {"error": {"message": "deleted"}})
+            item = {**item}
+        else:
+            master = self._master_for(cal, event_id)
+            if master is None:
+                return Response(404, {"error": {"message": "not found"}})
+            item = self._exception_from(master, event_id)
+        for key, value in body.items():
+            if value is None:
+                item.pop(key, None)
+            else:
+                item[key] = value
+        self.put(cal, item)
+        return Response(200, item)
+
+    def _delete(self, cal: str, event_id: str) -> Response:
+        if event_id in self.events[cal]:
+            self.delete(cal, event_id)
+            if not self.events[cal][event_id][1].get("recurringEventId"):
+                for other_id, (_, other) in list(self.events[cal].items()):
+                    if other.get("recurringEventId") == event_id:
+                        self.events[cal][other_id] = (next(self._version),
+                                                      {"id": other_id, "status": "cancelled"})
+            return Response(204, {})
+        master = self._master_for(cal, event_id)
+        if master is None:
+            return Response(404, {"error": {"message": "not found"}})
+        item = self._exception_from(master, event_id)
+        self.put(cal, {"id": event_id, "status": "cancelled",
+                       "recurringEventId": item["recurringEventId"],
+                       "originalStartTime": item["originalStartTime"]})
+        return Response(204, {})
+
+    def _master_for(self, cal: str, instance_id: str) -> dict | None:
+        master_id = instance_id.rsplit("_", 1)[0]
+        found = self.events[cal].get(master_id)
+        return found[1] if found and found[1].get("recurrence") else None
+
+    @staticmethod
+    def _exception_from(master: dict, instance_id: str) -> dict:
+        key = instance_id.rsplit("_", 1)[1]
+        if "T" in key:
+            orig = {"dateTime": f"{key[:4]}-{key[4:6]}-{key[6:8]}T{key[9:11]}:{key[11:13]}:"
+                                f"{key[13:15]}Z"}
+            length = _length(master)
+            start_utc = datetime.fromisoformat(orig["dateTime"])
+            start = {"dateTime": orig["dateTime"]}
+            end = {"dateTime": (start_utc + length).isoformat().replace("+00:00", "Z")}
+        else:
+            day = date(int(key[:4]), int(key[4:6]), int(key[6:8]))
+            orig = {"date": day.isoformat()}
+            start, end = orig, {"date": (day + _length(master)).isoformat()}
+        item = {k: v for k, v in master.items() if k not in ("recurrence", "id")}
+        return {**item, "id": instance_id, "recurringEventId": master["id"],
+                "originalStartTime": orig, "start": start, "end": end}
 
     def _token(self, form: dict) -> Response:
         if form["grant_type"] == "authorization_code":
@@ -90,3 +173,10 @@ class FakeGoogle:
             self.tokens[new] = max((v for v, _ in self.events[cal].values()), default=0)
             body["nextSyncToken"] = new
         return Response(200, body)
+
+
+def _length(master: dict) -> timedelta:
+    s, e = master["start"], master["end"]
+    if "date" in s:
+        return date.fromisoformat(e["date"]) - date.fromisoformat(s["date"])
+    return datetime.fromisoformat(e["dateTime"]) - datetime.fromisoformat(s["dateTime"])

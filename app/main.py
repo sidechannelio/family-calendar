@@ -14,7 +14,7 @@ from app.auth import install_auth
 from app.config import Settings
 from app.db import connect, migrate, sync_members
 from app.google.http import urllib_transport
-from app.routes import health, homework, views
+from app.routes import events, health, homework, views
 from app.routes import settings as settings_routes
 from app.services.timeutil import local_today
 from app.sync import canvas, google, ics
@@ -96,6 +96,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     app.include_router(views.router)
     app.include_router(homework.router)
     app.include_router(settings_routes.router)
+    app.include_router(events.router)
     return app
 
 

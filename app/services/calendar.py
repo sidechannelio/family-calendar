@@ -54,6 +54,11 @@ def load_events(conn: sqlite3.Connection, first: date, last: date, tz: tzinfo) -
             start=start,
             end=end,
             location=r["location"],
+            color_override=r["color"],
+            source=r["source"],
+            calendar_id=r["calendar_id"],
+            google_event_id=r["google_event_id"],
+            series_id=r["series_id"],
         )
         first_day, last_day = local_day_span(event, tz)
         if first_day <= last and last_day >= first:

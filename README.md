@@ -35,7 +35,8 @@ Time zone, all-day and DST handling live in `app/services/` and are covered in
 `tests/test_canvas.py` against `tests/fixtures/canvas_feed.ics`, a sanitized copy of the
 real feed's structure (no real names or assignments). Google sync is covered in
 `tests/test_google.py` against an in-memory fake of Google's API (`tests/fake_google.py`),
-recurrence rules in `tests/test_recurrence.py`, and .ics calendars in `tests/test_ics.py`.
+recurrence rules in `tests/test_recurrence.py`, .ics calendars in `tests/test_ics.py`, and
+event colors and two-way editing in `tests/test_google_writes.py`.
 
 ## Configuration (`.env`)
 
@@ -79,9 +80,11 @@ app/
   db.py            SQLite connection + plain-SQL migration runner (app/migrations/)
   auth.py          single place where access control plugs in
   sample.py        generated sample events
-  google/          http.py (JSON transport), auth.py (OAuth, token refresh, API session)
+  google/          http.py (JSON transport), auth.py (OAuth, token refresh, API session),
+                   writes.py (create/edit/delete events)
   routes/          health.py (/healthz), views.py (/week), homework.py (/homework + actions),
-                   settings.py (/settings, Google sign-in, .ics calendars), common.py (top bar)
+                   settings.py (/settings, Google sign-in, .ics calendars), common.py (top bar),
+                   events.py (event details and add/edit/delete sheets)
   services/        timeutil.py (TZ/DST helpers), calendar.py (day layout),
                    homework.py (panel grouping, check-offs, sync freshness),
                    recurrence.py (RRULE expansion)
@@ -154,6 +157,32 @@ show, pick the person each belongs to (or "Family"), and **Save**.
   "Google sign-in needs attention".
 - The refresh token lives only in the database (data volume). OAuth codes are redacted from
   the access log. **Disconnect** revokes the grant at Google and deletes synced data.
+
+### Colors
+
+Each event's color is chosen in this order:
+
+1. The event's own Google color (the 11 colors Google Calendar offers, e.g. Tomato, Banana).
+2. The person the calendar belongs to (`FAMILY_MEMBERS`).
+3. For calendars set to "Family (everyone)", the calendar's own Google color.
+
+Text on light colors (like Banana) switches to dark automatically.
+
+### Adding, editing and deleting (two-way)
+
+- Tap **+ Event** or a day's header to add an event: title, calendar (Google calendars you
+  can write to), all day or times, location, color.
+- Tap an event for details; **Edit** and **Delete** appear for events on writable Google
+  calendars. Calendars from .ics links/files and read-only calendars are view-only.
+- **Repeating events change only the tapped occurrence by default.** The edit form asks
+  "Only this event / Every event in the series" with "Only this event" pre-selected, and
+  delete offers separate "Delete this one" / "Delete series" buttons, each confirmed.
+- Whole-series edits keep the series' dates and change the title, place, color and (for
+  timed series) the time of day and length. Switching a series between all-day and timed
+  must be done one event at a time.
+- After each change the calendar is re-synced from Google, so the screen shows what Google
+  stored. Errors (no permission, offline, sign-in expired) are shown in the sheet.
+- Last write wins: an edit made elsewhere at the same moment can be overwritten.
 
 ## Other calendars (.ics links and files)
 

@@ -31,6 +31,20 @@ SOURCE = "google"
 WINDOW_PAST = timedelta(days=90)
 WINDOW_FUTURE = timedelta(days=400)
 MAX_TOKEN_FAILURES = 2
+# Google Calendar's event colors (colorId -> the color its web/mobile apps show).
+EVENT_COLORS = {
+    "1": "#7986CB",   # Lavender
+    "2": "#33B679",   # Sage
+    "3": "#8E24AA",   # Grape
+    "4": "#E67C73",   # Flamingo
+    "5": "#F6BF26",   # Banana
+    "6": "#F4511E",   # Tangerine
+    "7": "#039BE5",   # Peacock
+    "8": "#616161",   # Graphite
+    "9": "#3F51B5",   # Blueberry
+    "10": "#0B8043",  # Basil
+    "11": "#D50000",  # Tomato
+}
 _lock = threading.Lock()
 
 
@@ -119,19 +133,24 @@ def _apply_item(conn: sqlite3.Connection, calendar_id: str, item: dict[str, Any]
     conn.execute(
         "INSERT OR REPLACE INTO google_events (calendar_id, event_id, status, summary,"
         " location, start_json, end_json, recurrence_json, recurring_event_id,"
-        " original_start_json, etag, updated) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
+        " original_start_json, etag, updated, color_id)"
+        " VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
         (calendar_id, item["id"], status, item.get("summary"), item.get("location"),
          json.dumps(start), json.dumps(end),
          json.dumps(item["recurrence"]) if item.get("recurrence") else None,
          item.get("recurringEventId"), json.dumps(original) if original else None,
-         item.get("etag"), item.get("updated")),
+         item.get("etag"), item.get("updated"), item.get("colorId")),
     )
 
 
 def materialize(conn: sqlite3.Connection, calendar_id: str, now: datetime, tz: str) -> int:
     """Rebuild this calendar's display rows in `events` from its raw Google events."""
-    cal = conn.execute("SELECT member_id FROM google_calendars WHERE id = ?",
+    cal = conn.execute("SELECT member_id, google_color FROM google_calendars WHERE id = ?",
                        (calendar_id,)).fetchone()
+    member_id = cal["member_id"] if cal else None
+    # Color precedence: the event's own Google color, then the person's color (left NULL
+    # here and resolved at display time), then the Google calendar's color.
+    default_color = None if member_id else (cal["google_color"] if cal else None)
     rows = conn.execute("SELECT * FROM google_events WHERE calendar_id = ?",
                         (calendar_id,)).fetchall()
     window_start, window_end = now - WINDOW_PAST, now + WINDOW_FUTURE
@@ -159,28 +178,36 @@ def materialize(conn: sqlite3.Connection, calendar_id: str, now: datetime, tz: s
             for occ in occurrences:
                 key = instance_key(occ.start)
                 if key not in overridden[r["event_id"]]:
-                    out.append(_event_row(r, f"{r['event_id']}_{key}", occ.start, occ.end))
+                    instance_id = f"{r['event_id']}_{key}"
+                    out.append(_event_row(r, instance_id, occ.start, occ.end, default_color,
+                                          series_id=r["event_id"]))
         else:
-            out.append(_event_row(r, r["event_id"], start, end))
+            out.append(_event_row(r, r["event_id"], start, end, default_color,
+                                  series_id=r["recurring_event_id"]))
 
     with conn:
         conn.execute("DELETE FROM events WHERE source = ? AND calendar_id = ?",
                      (SOURCE, calendar_id))
         conn.executemany(
             "INSERT INTO events (source, external_id, calendar_id, member_id, title, location,"
-            " all_day, start_at, end_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)",
-            [(SOURCE, f"{calendar_id}|{ext_id}", calendar_id, cal["member_id"] if cal else None,
-              *rest) for ext_id, *rest in out],
+            " all_day, start_at, end_at, color, google_event_id, series_id)"
+            " VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
+            [(SOURCE, f"{calendar_id}|{ext_id}", calendar_id, member_id, *rest, ext_id, series)
+             for ext_id, series, *rest in out],
         )
     return len(out)
 
 
-def _event_row(r: sqlite3.Row, ext_id: str, start: date | datetime, end: date | datetime):
+def _event_row(r: sqlite3.Row, event_id: str, start: date | datetime, end: date | datetime,
+               default_color: str | None, series_id: str | None):
+    """(google event id, series id, title, location, all_day, start, end, color)"""
     all_day = not isinstance(start, datetime)
     fmt = (lambda d: d.isoformat()) if all_day else to_utc_str
     if end <= start:  # zero-length or bad data: show as a point in time / single day
         end = start + (timedelta(days=1) if all_day else timedelta(0))
-    return (ext_id, r["summary"] or "Busy", r["location"], int(all_day), fmt(start), fmt(end))
+    color = EVENT_COLORS.get(r["color_id"] or "", default_color)
+    return (event_id, series_id, r["summary"] or "Busy", r["location"], int(all_day),
+            fmt(start), fmt(end), color)
 
 
 # ---------- orchestration ----------
