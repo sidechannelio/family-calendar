@@ -7,8 +7,68 @@
 | 3 | Google Calendar read-only: OAuth, calendar picker, per-person colors, incremental sync | Done |
 | 4 | Separate Calendar and Homework pages; add calendars from .ics links/files in Settings | Done |
 | 5 | Google Calendar two-way: add/edit/delete; recurring edits default to one occurrence; Google event colors | Done |
-| 6 | Kiosk: Pi 3 setup script (autostart, hidden cursor, on-screen keyboard, screen schedule) | Next |
-| 7 | Deploy and harden: Arcane stack on homeserver, Cloudflare Access, DB backups | |
+| 6 | Settings and parent mode: members/colors and .env options managed in Settings; parent PIN | Next |
+| 7 | Students and homework feeds: Canvas feeds per student in Settings; per-student homework tabs | |
+| 8 | Homework review: overdue statuses, parent approval, parent review queue | |
+| 9 | Month view (calendar and homework); hide declined invites | |
+| 10 | Touch input and screen schedule: in-page keyboard, night dimming, sleep schedule | |
+| 11 | Household: shopping list, to-dos, recurring chores, meal planner | |
+| 12 | Screensaver: today's schedule, today's meals, 3-day weather, quote or riddle of the day | |
+| 13 | Kiosk: Pi 3 setup script (autostart, hidden cursor, power-loss recovery) | |
+| 14 | Deploy and harden: Arcane stack on homeserver, Cloudflare Access, DB backups | |
+
+### Milestone details (approved 2026-12-15)
+
+**6. Settings and parent mode**
+- Members (name, color, "student" flag) are edited in Settings and stored in the database;
+  `FAMILY_MEMBERS` in `.env` only seeds an empty database.
+- Parent PIN (stored hashed). Parent mode unlocks for a few minutes, then relocks; a lock
+  icon in the top bar shows the state. Settings is parent-only.
+- Options from `.env` move to Settings: refresh intervals, homework windows, Google client
+  ID/secret. Secrets are write-only (replaceable, never shown). `DATA_DIR`, `AUTH_MODE` and
+  `APP_TIMEZONE` stay in `.env`. A forgotten PIN is reset from the server command line.
+
+**7. Students and homework feeds**
+- Settings gets a "School/homework feed" type: a Canvas URL assigned to a student.
+  `CANVAS_ICS_URL` is moved over on first start.
+- Homework page gets a sub-tab per student in their color, each with an overdue/due badge;
+  the main Homework tab loses its badge.
+- Columns: Due Today, Coming Up, Overdue.
+
+**8. Homework review**
+- Every check-off marks an item Submitted ("Waiting for review"); only a parent (PIN) can
+  mark it Completed or send it back (it returns to its column, or to Overdue if past due).
+- Overdue items also offer Blocked, Locked and Expired. Blocked and Locked require ticking
+  "I emailed my teacher". Expired drops the item from the overdue list (kept in history).
+- Blocked/Locked items stay visible past the overdue window until resolved.
+- Parent review page: everything Submitted, Blocked or Locked across all students, with
+  approve / send back.
+- Status history (who set what, when) is kept so parents can see changes.
+
+**9. Month view; declined invites**
+- Month grid for the calendar (day cells with colored event chips, tap a day for detail) and
+  for each student's homework (assignments by due date, status-colored).
+- Events where the signed-in account declined are hidden.
+
+**10. Touch input and screen schedule**
+- In-page on-screen keyboard that attaches to every text input (built before the lists,
+  which need typing).
+- Night dimming and a sleep schedule (blank screen, tap to wake), set in Settings.
+
+**11. Household**
+- Shopping list: quick add, check off, clear checked.
+- To-dos: one-off items with optional assignee and due date.
+- Chores: recurring (daily, chosen weekdays, weekly) with an assignee, checked off per
+  day, filterable by person. No points.
+- Meal planner: breakfast/lunch/dinner per day for the week; ingredients can be sent to the
+  shopping list.
+
+**12. Screensaver**
+- Shown after idle time: clock, today's events, today's meals, 3-day weather
+  (Open-Meteo, free, no API key; location set in Settings), and a quote or riddle of the day
+  from an RSS feed URL or an uploaded text file (set in Settings). Riddle answer shown the
+  next day.
+- Dimming and sleep schedule from M10 apply on top.
 
 ## Decisions
 
@@ -36,9 +96,7 @@
 
 ## Open items
 
-- Month view (v1 feature; lands alongside M2/M3).
-- Night dimming / sleep (M6, with a page-level dim overlay).
-- Add-assignment form uses normal inputs; the in-page keyboard (M6) will attach to them.
+- Add-assignment form uses normal inputs; the in-page keyboard (M10) will attach to them.
 - Canvas feed has no submission status: on first sync, a month of past items show as
   overdue until checked off (limited to HOMEWORK_OVERDUE_DAYS).
 - Sample events: turn off with SEED_SAMPLE_DATA=false once Google is connected.
@@ -47,9 +105,6 @@
   Family calendar's Google color (purple), not gray.
 - Recurring "this and following events" isn't offered (only one / whole series).
 - Edits are last-write-wins (no etag check).
-- Declined invitations still show (attendee status isn't used yet).
-- Hosting: GitHub repo; decide GHCR image vs. build on homeserver before M7.
+- Hosting: GitHub repo; decide GHCR image vs. build on homeserver before M14.
 - Public release: adding .ics links from Settings means the server fetches user-supplied
   URLs; require auth (AUTH_MODE) and consider blocking private-network addresses.
-- Canvas homework feed is still configured in `.env` (CANVAS_ICS_URL); could move to
-  Settings like other calendars, with a per-student homework page.
