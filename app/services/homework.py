@@ -1,5 +1,5 @@
-"""Homework panel for one student: group items into today / upcoming / overdue, describe
-sync freshness, and count what's due for each student's tab."""
+"""Homework for one student: group items into today / upcoming / overdue, describe sync
+freshness, count what's due for each student's tab, and the status/review rules."""
 
 from __future__ import annotations
 
@@ -13,21 +13,64 @@ from app.services.timeutil import format_time, parse_utc_str, to_utc_str
 from app.sync.canvas import SOURCE as CANVAS
 from app.sync.canvas import short_course
 
-_DONE_JOIN = "homework_done d ON d.member_id = h.member_id AND d.item_key = h.item_key"
+_STATUS_JOIN = (
+    "homework_status st ON st.member_id = h.member_id AND st.item_key = h.item_key"
+)
+_VISIBLE = "(h.in_feed = 1 OR h.source = 'manual')"
+# Whether a parent reviews an item: its feed's setting; hand-added items are reviewed
+# unless every one of the student's feeds has review off (none at all: reviewed).
+_NEEDS_REVIEW = (
+    "COALESCE((SELECT f.needs_review FROM homework_feeds f WHERE f.id = h.feed_id),"
+    " (SELECT MAX(f.needs_review) FROM homework_feeds f WHERE f.member_id = h.member_id), 1)"
+)
+
+SUBMITTED, BLOCKED, LOCKED, EXPIRED, COMPLETED = (
+    "submitted", "blocked", "locked", "expired", "completed")
+STATUS_LABELS = {
+    SUBMITTED: "Waiting for review",
+    BLOCKED: "Blocked",
+    LOCKED: "Locked",
+    EXPIRED: "Expired",
+    COMPLETED: "Completed",
+}
+# What a student can choose. Past-due items get the extra statuses; Blocked and Locked
+# also need "I emailed my teacher". Only a parent can mark Completed.
+STUDENT_STATUSES = (SUBMITTED,)
+OVERDUE_STATUSES = (SUBMITTED, BLOCKED, LOCKED, EXPIRED)
+NEEDS_EMAIL = (BLOCKED, LOCKED)
+# Statuses that keep a past-due item on screen even after the overdue window, until a
+# parent deals with it.
+STICKY = (SUBMITTED, BLOCKED, LOCKED)
+STUDENT, PARENT = "student", "parent"
+
+
+class StatusError(ValueError):
+    pass
 
 
 @dataclass(frozen=True)
 class HomeworkItem:
     id: int
+    member_id: int
     item_key: str
     title: str
     course: str | None
     due_date: date
     due_time: str | None  # "10:02 AM" when Canvas gives a time
-    done: bool
     manual: bool
     url: str | None
-    done_at: datetime | None = None  # UTC, when it was checked off
+    status: str | None = None
+    status_at: datetime | None = None  # UTC, when the status was last set
+    emailed_teacher: bool = False
+    needs_review: bool = True  # False: checking marks it Completed, no parent step
+
+    @property
+    def done(self) -> bool:
+        return self.status == COMPLETED
+
+    @property
+    def status_label(self) -> str:
+        return STATUS_LABELS.get(self.status or "", "")
 
 
 @dataclass(frozen=True)
@@ -51,8 +94,30 @@ class HomeworkPanel:
 @dataclass(frozen=True)
 class StudentTab:
     member: Member
-    due: int  # open items due today plus overdue ones
+    due: int  # items due today or overdue that nobody has acted on yet
     overdue: int
+
+
+@dataclass(frozen=True)
+class HistoryEntry:
+    status: str | None
+    emailed_teacher: bool
+    at: datetime
+    by: str
+
+    @property
+    def label(self) -> str:
+        if self.status is None:
+            return "Sent back" if self.by == PARENT else "Un-checked"
+        return STATUS_LABELS[self.status] if self.status != SUBMITTED else "Submitted"
+
+
+def _select(where: str) -> str:
+    return (
+        "SELECT h.*, st.status, st.updated_at AS status_at, st.emailed_teacher,"
+        f" {_NEEDS_REVIEW} AS needs_review"
+        f" FROM homework h LEFT JOIN {_STATUS_JOIN} WHERE {where}"
+    )
 
 
 def load_panel(
@@ -64,13 +129,14 @@ def load_panel(
     overdue_days: int,
     upcoming_days: int,
 ) -> HomeworkPanel:
+    first = (today - timedelta(days=overdue_days)).isoformat()
+    last = (today + timedelta(days=upcoming_days)).isoformat()
+    sticky = ", ".join(f"'{s}'" for s in STICKY)
     rows = conn.execute(
-        f"SELECT h.*, d.done_at FROM homework h LEFT JOIN {_DONE_JOIN}"
-        " WHERE h.member_id = ? AND (h.in_feed = 1 OR h.source = 'manual')"
-        " AND h.due_date BETWEEN ? AND ?"
-        " ORDER BY h.due_date, h.due_at IS NULL, h.due_at, h.title",
-        (member_id, (today - timedelta(days=overdue_days)).isoformat(),
-         (today + timedelta(days=upcoming_days)).isoformat()),
+        _select(f"h.member_id = ? AND {_VISIBLE} AND h.due_date <= ?"
+                f" AND (h.due_date >= ? OR st.status IN ({sticky}))")
+        + " ORDER BY h.due_date, h.due_at IS NULL, h.due_at, h.title",
+        (member_id, last, first),
     ).fetchall()
 
     panel = HomeworkPanel()
@@ -78,7 +144,8 @@ def load_panel(
     for r in rows:
         item = _item(r, tz)
         if item.due_date < today:
-            if not item.done:  # finished past work just drops off
+            # Finished or given-up past work drops off.
+            if item.status not in (COMPLETED, EXPIRED):
                 panel.overdue.append(item)
         elif item.due_date == today:
             panel.today.append(item)
@@ -91,15 +158,15 @@ def load_panel(
 def student_tabs(
     conn: sqlite3.Connection, today: date, *, overdue_days: int
 ) -> list[StudentTab]:
-    """One tab per student, with how many open items are due today or overdue."""
+    """One tab per student, counting items due today or overdue with no status yet."""
     rows = conn.execute(
         "SELECT m.id, m.name, m.color,"
         " COUNT(h.id) FILTER (WHERE h.due_date = ?) AS today,"
         " COUNT(h.id) FILTER (WHERE h.due_date < ?) AS overdue"
         " FROM members m LEFT JOIN homework h ON h.member_id = m.id"
-        "  AND (h.in_feed = 1 OR h.source = 'manual') AND h.due_date BETWEEN ? AND ?"
-        "  AND NOT EXISTS (SELECT 1 FROM homework_done d"
-        "   WHERE d.member_id = h.member_id AND d.item_key = h.item_key)"
+        f"  AND {_VISIBLE} AND h.due_date BETWEEN ? AND ?"
+        "  AND NOT EXISTS (SELECT 1 FROM homework_status st"
+        "   WHERE st.member_id = h.member_id AND st.item_key = h.item_key)"
         " WHERE m.is_student = 1 GROUP BY m.id ORDER BY m.sort_order, m.name",
         (today.isoformat(), today.isoformat(),
          (today - timedelta(days=overdue_days)).isoformat(), today.isoformat()),
@@ -111,47 +178,145 @@ def student_tabs(
 def load_completed(
     conn: sqlite3.Connection, member_id: int, tz: tzinfo, limit: int = 100
 ) -> list[HomeworkItem]:
-    """Checked-off items, most recently checked first, so a mistaken tap can be undone."""
+    """Completed items (by a parent, or by the student where there's no review), most
+    recent first, so a mistake can be undone."""
     rows = conn.execute(
-        f"SELECT h.*, d.done_at FROM homework h JOIN {_DONE_JOIN}"
-        " WHERE h.member_id = ? AND (h.in_feed = 1 OR h.source = 'manual')"
-        " ORDER BY d.done_at DESC, h.title LIMIT ?",
+        _select(f"h.member_id = ? AND {_VISIBLE} AND st.status = '{COMPLETED}'")
+        + " ORDER BY st.updated_at DESC, h.title LIMIT ?",
         (member_id, limit),
     ).fetchall()
     return [_item(r, tz) for r in rows]
 
 
+def review_queue(
+    conn: sqlite3.Connection, tz: tzinfo, now: datetime, expired_days: int = 14
+) -> list[tuple[Member, dict[str, list[HomeworkItem]]]]:
+    """For the parent review page, per student: items waiting for review, Blocked/Locked
+    items, and items marked Expired recently."""
+    since = to_utc_str(now - timedelta(days=expired_days))
+    rows = conn.execute(
+        _select(f"{_VISIBLE} AND {_NEEDS_REVIEW} = 1"
+                f" AND (st.status IN ('{SUBMITTED}', '{BLOCKED}', '{LOCKED}')"
+                f" OR (st.status = '{EXPIRED}' AND st.updated_at >= ?))")
+        + " ORDER BY h.due_date, h.title",
+        (since,),
+    ).fetchall()
+    members = {m.id: m for m in _students(conn)}
+    queue: dict[int, dict[str, list[HomeworkItem]]] = {}
+    for r in rows:
+        if r["member_id"] not in members:
+            continue
+        group = {SUBMITTED: "submitted", EXPIRED: "expired"}.get(r["status"], "stuck")
+        queue.setdefault(r["member_id"], {"submitted": [], "stuck": [], "expired": []})
+        queue[r["member_id"]][group].append(_item(r, tz))
+    return [(members[mid], queue[mid]) for mid in members if mid in queue]
+
+
+def review_count(conn: sqlite3.Connection) -> int:
+    """Items waiting for a parent: submitted, blocked or locked."""
+    return conn.execute(
+        f"SELECT COUNT(*) FROM homework h JOIN {_STATUS_JOIN}"
+        f" WHERE {_VISIBLE} AND {_NEEDS_REVIEW} = 1"
+        f" AND st.status IN ('{SUBMITTED}', '{BLOCKED}', '{LOCKED}')"
+    ).fetchone()[0]
+
+
+def _students(conn: sqlite3.Connection) -> list[Member]:
+    rows = conn.execute("SELECT id, name, color FROM members WHERE is_student = 1"
+                        " ORDER BY sort_order, name")
+    return [Member(r["id"], r["name"], r["color"]) for r in rows]
+
+
+def get_item(conn: sqlite3.Connection, item_id: int, tz: tzinfo) -> HomeworkItem | None:
+    row = conn.execute(_select("h.id = ?"), (item_id,)).fetchone()
+    return _item(row, tz) if row else None
+
+
+def history(conn: sqlite3.Connection, item: HomeworkItem) -> list[HistoryEntry]:
+    rows = conn.execute(
+        "SELECT status, emailed_teacher, at, by FROM homework_status_log"
+        " WHERE member_id = ? AND item_key = ? ORDER BY at DESC, id DESC",
+        (item.member_id, item.item_key),
+    )
+    return [HistoryEntry(r["status"], bool(r["emailed_teacher"]), parse_utc_str(r["at"]),
+                         r["by"]) for r in rows]
+
+
 def _item(r: sqlite3.Row, tz: tzinfo) -> HomeworkItem:
     return HomeworkItem(
         id=r["id"],
+        member_id=r["member_id"],
         item_key=r["item_key"],
         title=r["title"],
         course=short_course(r["course"]) if r["source"] == CANVAS else r["course"],
         due_date=date.fromisoformat(r["due_date"]),
         due_time=format_time(parse_utc_str(r["due_at"]), tz) if r["due_at"] else None,
-        done=r["done_at"] is not None,
         manual=r["source"] == "manual",
         url=r["url"],
-        done_at=parse_utc_str(r["done_at"]) if r["done_at"] else None,
+        status=r["status"],
+        status_at=parse_utc_str(r["status_at"]) if r["status_at"] else None,
+        emailed_teacher=bool(r["emailed_teacher"]),
+        needs_review=bool(r["needs_review"]),
     )
 
 
-def toggle_done(conn: sqlite3.Connection, item_id: int, now: datetime) -> int | None:
-    """Flip an item's check mark. Returns the item's student, or None if it doesn't exist."""
-    row = conn.execute("SELECT member_id, item_key FROM homework WHERE id = ?",
-                       (item_id,)).fetchone()
-    if row is None:
-        return None
-    key = (row["member_id"], row["item_key"])
+def allowed_statuses(item: HomeworkItem, today: date, parent: bool) -> tuple[str, ...]:
+    """Statuses this person may set on this item (None, "to do", is always allowed for a
+    parent, and for a student unless a parent already completed it). Without parent
+    review there's just done or not."""
+    if not item.needs_review:
+        return (COMPLETED,)
+    if parent:
+        base = OVERDUE_STATUSES if item.due_date < today else STUDENT_STATUSES
+        return (*base, COMPLETED)
+    if item.status == COMPLETED:
+        return ()
+    return OVERDUE_STATUSES if item.due_date < today else STUDENT_STATUSES
+
+
+def set_status(
+    conn: sqlite3.Connection,
+    item: HomeworkItem,
+    status: str | None,
+    *,
+    today: date,
+    parent: bool,
+    emailed_teacher: bool = False,
+    now: datetime,
+) -> None:
+    """Change an item's status (None = back to to-do), enforcing who may do what, and log it.
+    Raises StatusError with a message for the screen."""
+    if not parent and item.status == COMPLETED and item.needs_review:
+        raise StatusError("A parent already checked this one")
+    if status is not None and status not in allowed_statuses(item, today, parent):
+        if status == COMPLETED:
+            raise StatusError("Only a parent can mark homework completed")
+        raise StatusError("That status is only for past-due work")
+    if status in NEEDS_EMAIL and not emailed_teacher:
+        raise StatusError("Email your teacher first, then tick “I emailed my teacher”")
+    emailed = status in NEEDS_EMAIL and emailed_teacher
+    if status == item.status and emailed == item.emailed_teacher:
+        return
+    key = (item.member_id, item.item_key)
+    stamp = to_utc_str(now)
+    by = PARENT if parent else STUDENT
     with conn:
-        if conn.execute(
-            "DELETE FROM homework_done WHERE member_id = ? AND item_key = ?", key
-        ).rowcount == 0:
+        if status is None:
+            conn.execute("DELETE FROM homework_status WHERE member_id = ? AND item_key = ?", key)
+        else:
             conn.execute(
-                "INSERT INTO homework_done (member_id, item_key, done_at) VALUES (?, ?, ?)",
-                (*key, to_utc_str(now)),
+                "INSERT INTO homework_status (member_id, item_key, status, emailed_teacher,"
+                " updated_at, updated_by) VALUES (?, ?, ?, ?, ?, ?)"
+                " ON CONFLICT (member_id, item_key) DO UPDATE SET status = excluded.status,"
+                " emailed_teacher = excluded.emailed_teacher,"
+                " updated_at = excluded.updated_at, updated_by = excluded.updated_by",
+                (*key, status, int(emailed), stamp, by),
             )
-    return row["member_id"]
+        conn.execute(
+            "INSERT INTO homework_status_log (member_id, item_key, status, emailed_teacher, at,"
+            " by) VALUES (?, ?, ?, ?, ?, ?)",
+            (*key, status, int(emailed), stamp, by),
+        )
 
 
 def add_manual(conn: sqlite3.Connection, member_id: int, title: str, course: str | None,
@@ -176,8 +341,9 @@ def delete_manual(conn: sqlite3.Connection, item_id: int) -> int | None:
         return None
     with conn:
         conn.execute("DELETE FROM homework WHERE id = ?", (item_id,))
-        conn.execute("DELETE FROM homework_done WHERE member_id = ? AND item_key = ?",
-                     (row["member_id"], row["item_key"]))
+        for table in ("homework_status", "homework_status_log"):
+            conn.execute(f"DELETE FROM {table} WHERE member_id = ? AND item_key = ?",
+                         (row["member_id"], row["item_key"]))
     return row["member_id"]
 
 

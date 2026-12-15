@@ -1,0 +1,52 @@
+{# Body of the status sheet for one homework item (loaded into #status-body). #}
+{% set descriptions = {
+  'submitted': 'I turned it in. A parent will check it.',
+  'blocked': 'There’s a problem and I can’t turn it in.',
+  'locked': 'Canvas locked it because it’s late.',
+  'expired': 'Nothing more can be done. It comes off the list.',
+  'completed': 'Checked by a parent.',
+} %}
+<div id="status-body" data-body>
+  <form id="status-form" class="status-form" method="post" action="/homework/{{ item.id }}/status" data-swap="status">
+    <h2>{{ item.title }}</h2>
+    <p class="hint">Due {{ item.due_date.strftime('%a %b') }} {{ item.due_date.day }}{% if item.course %} · {{ item.course }}{% endif %}</p>
+    {% if error %}<p class="error status-error" role="alert">{{ error }}</p>{% endif %}
+
+    {% if choices %}
+    <fieldset class="status-choices">
+      <legend>Status</legend>
+      <label class="status-choice">
+        <input type="radio" name="status" value=""{% if not selected %} checked{% endif %}>
+        <span><strong>Still to do</strong></span>
+      </label>
+      {% for s in choices %}
+      <label class="status-choice">
+        <input type="radio" name="status" value="{{ s }}"{% if selected == s %} checked{% endif %}>
+        <span><strong>{{ 'Submitted' if s == 'submitted' else labels[s] }}</strong><br><span class="hint">{{ descriptions[s] }}</span></span>
+      </label>
+      {% endfor %}
+    </fieldset>
+    <label class="check email-check">
+      <input type="checkbox" name="emailed" value="1"{% if emailed %} checked{% endif %}>
+      I emailed my teacher about it
+    </label>
+    {% else %}
+    <p>A parent checked this one. Only a parent can change it.</p>
+    {% endif %}
+
+    {% if history %}
+    <h3 class="history-title">History</h3>
+    <ul class="history">
+      {% for h in history[:6] %}
+      {% set at = h.at.astimezone(tz) %}
+      <li>{{ h.label }}{% if h.emailed_teacher %} · emailed teacher{% endif %} · {{ 'parent' if h.by == 'parent' else 'student' }} · {{ at.strftime('%a %b') }} {{ at.day }}, {{ at.hour % 12 or 12 }}:{{ '%02d' % at.minute }} {{ at.strftime('%p') }}</li>
+      {% endfor %}
+    </ul>
+    {% endif %}
+
+    <div class="sheet-actions">
+      <button type="button" class="btn" data-close>Cancel</button>
+      {% if choices %}<button type="submit" class="btn active">Save</button>{% endif %}
+    </div>
+  </form>
+</div>

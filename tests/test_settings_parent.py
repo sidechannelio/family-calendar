@@ -95,11 +95,12 @@ def test_setting_a_pin_keeps_this_screen_unlocked_and_locks_others(client, setti
                        ("/settings/pin/clear", {}),
                        ("/settings/google/sync", {})]:
         r = other.post(path, data=data, follow_redirects=False)
-        assert r.status_code == 303 and "PIN" in r.headers["location"], path
+        assert r.status_code == 303, path
+        assert r.headers["location"] == "/parent/unlock?next=/settings", path
     r = other.post("/settings/members", data={"name": "Eve"}, headers=FETCH)
     assert r.status_code == 403 and r.headers["X-Reload"]
-    assert other.get("/auth/google/start", follow_redirects=False).headers["location"].startswith(
-        "/settings?msg=Enter")
+    r = other.get("/auth/google/start", follow_redirects=False)
+    assert r.headers["location"] == "/parent/unlock?next=/auth/google/start"
     assert "Eve" not in [m.name for m in people.list_all(connect(settings.db_path))]
 
 

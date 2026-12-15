@@ -60,7 +60,7 @@ for those and holds the server-level options that can't be changed from the scre
 
 | Variable | Default | Settings section |
 |---|---|---|
-| `FAMILY_MEMBERS` | placeholders | Family. Only used to fill an empty database the first time; `Name:color,...` with orange, red, blue, pink, green, purple, teal, yellow or `#hex` |
+| `FAMILY_MEMBERS` | empty | Family. Only used to fill an empty database the first time (empty: start with nobody and add people in Settings); `Name:color,...` with orange, red, blue, pink, green, purple, teal, yellow or `#hex` |
 | `GOOGLE_CLIENT_ID` / `GOOGLE_CLIENT_SECRET` | empty | Google Calendar → Google OAuth client. The secret is write-only in Settings |
 | `GOOGLE_REDIRECT_URI` | `http://localhost:8765/auth/google/callback` | Same; must match the client's authorized redirect URI |
 | `GOOGLE_REFRESH_MINUTES` | `5` | Updates and homework |
@@ -131,7 +131,11 @@ Data conventions:
   settings (the page says so).
 - With a PIN, Settings shows a number pad. The lock button in the top bar unlocks a screen
   for `PARENT_UNLOCK_MINUTES` after the last parent action, and tapping **Parent** locks it
-  right away. Each browser (kiosk, phone, laptop) unlocks separately.
+  right away. Each browser (kiosk, phone, laptop) unlocks separately. Opening a
+  parent-only page (Settings, Homework review) while locked shows the PIN pad and then
+  continues to that page. Opening a
+  parent-only page (Settings, Homework review) while locked shows the PIN pad and then
+  continues to that page.
 - Stored as a salted scrypt hash in the database. Five wrong tries lock the pad for a
   minute. Unlocked screens are held in memory, so a server restart relocks them all, and
   changing the PIN signs out every other screen.
@@ -153,25 +157,53 @@ handled:
   *different* UID. Items are therefore keyed on the assignment id in the item URL
   (`#assignment_<id>`), so a UID change never loses a check mark.
 - Date-only items are due by end of day; timed items show "by 10:02 AM".
-- Check marks live in their own table (`homework_done`) and are never touched by a sync.
-  Items and check marks belong to a student, so two kids in the same class each have
+- Statuses live in their own table (`homework_status`) and are never touched by a sync.
+  Items and statuses belong to a student, so two kids in the same class each have
   their own.
 - Items that leave the feed are hidden, not deleted; if they come back, so does their state.
 - If a fetch or parse fails, the last good data stays and the panel says
   "Couldn't reach Canvas · showing data from 2 h ago". Tap that line to retry.
 - The feed has **no submission status**, so "overdue" means past due and not checked off
-  on this screen.
+  (or marked) on this screen.
 - The feed URL is a secret: it's stored only in the database, never shown again in
   Settings (only its host) and never logged; errors are redacted.
-- Removing a feed removes its assignments from the screen but keeps check marks, so
+- Removing a feed removes its assignments from the screen but keeps statuses, so
   re-adding it restores them. Removing a student deletes their feeds and homework.
 
-Manual assignments: tap **+ Add** on the Homework page. They can be checked off and removed (×).
-Canvas items can only be checked off.
+Manual assignments: tap **+ Add** on a student's tab. They can be removed (×); Canvas items
+can't.
 
-Completed assignments: tap **✓ Completed** on the Homework page to see everything checked off, newest
-first, with when it was checked. Tapping an item there un-checks it and puts it back on the
-list (including past-due items, which return as overdue).
+### Statuses and parent review
+
+Each homework feed has a **Parent review** setting (Settings → Homework feeds; on by
+default). Hand-added items follow the student's feeds: reviewed unless every feed has it
+off.
+
+**Review off** (e.g. a college student): tapping an item marks it done, tapping again (or
+Un-check on the ✓ Completed sheet) undoes it. No statuses, nothing on the Review page.
+
+**Review on**: homework isn't simply checked off; a parent confirms it
+(`app/services/homework.py`):
+
+| Status | Who sets it | Notes |
+|---|---|---|
+| Submitted ("Waiting for review") | student | Tap the box on any item. Tap again to undo until a parent acts |
+| Blocked | student, past-due only | Needs "I emailed my teacher" ticked |
+| Locked | student, past-due only | Canvas locked it for lateness. Needs the teacher emailed too |
+| Expired | student or parent, past-due only | Nothing more can be done; it leaves the list |
+| Completed | parent only | Checked by a parent |
+
+- Items due today or later have a quick check box (Submitted). Past-due items open a
+  status sheet with all the choices and the item's history.
+- Submitted, Blocked and Locked items stay on the Overdue list past the overdue window until
+  a parent deals with them. Items with any status don't count toward the tab's "N due".
+- **Review** (`/homework/review`, parent PIN) lists everything Submitted, Blocked or Locked
+  for every student, plus items marked Expired in the last two weeks. Buttons: Completed,
+  Expired, Send back (back to to-do). The Review button shows how many are waiting.
+- **✓ Completed** lists completed items; an unlocked parent screen can send one back.
+- Every change is logged with who (student or parent screen) and when, shown in the status
+  sheet. With no PIN set, every screen counts as a parent.
+- Check marks from before this existed were kept as Completed.
 
 ## Google Calendar
 

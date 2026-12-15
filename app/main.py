@@ -5,6 +5,7 @@ import logging
 from collections.abc import AsyncIterator
 from contextlib import asynccontextmanager
 from pathlib import Path
+from urllib.parse import quote
 
 from fastapi import FastAPI, Request
 from fastapi.responses import RedirectResponse, Response
@@ -107,7 +108,13 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         # reload instead, which lands on the PIN pad wherever parent mode is needed.
         if request.headers.get("X-Requested-With") == "fetch":
             return Response(status_code=403, headers={"X-Reload": "1"})
-        return RedirectResponse("/settings?msg=Enter+the+parent+PIN", status_code=303)
+        # Pages go to the PIN pad and come back; form posts (Settings) return to Settings.
+        target = request.url.path
+        if request.url.query:
+            target += "?" + request.url.query
+        if request.method != "GET":
+            target = "/settings"
+        return RedirectResponse(f"/parent/unlock?next={quote(target)}", status_code=303)
     app.mount("/static", StaticFiles(directory=Path(__file__).parent / "static"), name="static")
     app.include_router(health.router)
     app.include_router(views.router)

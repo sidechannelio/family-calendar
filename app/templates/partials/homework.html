@@ -1,14 +1,20 @@
-{% macro item_row(item, show_date=false) %}
-<li class="hw-item{% if item.done %} done{% endif %}">
-  <button class="hw-row" data-post="/homework/{{ item.id }}/toggle" aria-pressed="{{ 'true' if item.done else 'false' }}">
-    <span class="hw-box" aria-hidden="true">{% if item.done %}&#10003;{% endif %}</span>
+{% macro item_row(item, overdue=false) %}
+{% set state = item.status or 'todo' %}
+<li class="hw-item status-{{ state }}{% if item.done %} done{% endif %}">
+  {% if overdue and item.needs_review %}
+  <button class="hw-row" data-open="status-sheet" data-load="/homework/{{ item.id }}/status" aria-label="{{ item.title }}: set status">
+  {% else %}
+  <button class="hw-row" data-post="/homework/{{ item.id }}/toggle" aria-pressed="{{ 'true' if item.status else 'false' }}">
+  {% endif %}
+    <span class="hw-box" aria-hidden="true">{% if item.done %}&#10003;{% elif item.status == 'submitted' %}&#8987;{% elif item.status in ('blocked', 'locked') %}!{% endif %}</span>
     <span class="hw-text">
       <span class="hw-title">{{ item.title }}</span>
       <span class="hw-meta">
-        {%- if show_date %}{{ item.due_date.strftime('%a %b') }} {{ item.due_date.day }}{% endif -%}
-        {%- if show_date and (item.course or item.due_time) %} · {% endif -%}
+        {%- if overdue %}{{ item.due_date.strftime('%a %b') }} {{ item.due_date.day }}{% endif -%}
+        {%- if overdue and (item.course or item.due_time) %} · {% endif -%}
         {{ item.course or '' }}{% if item.course and item.due_time %} · {% endif %}{% if item.due_time %}by {{ item.due_time }}{% endif -%}
       </span>
+      {% if item.status %}<span class="hw-status">{{ item.status_label }}{% if item.emailed_teacher %} · teacher emailed{% endif %}</span>{% endif %}
     </span>
   </button>
   {% if item.manual %}
@@ -33,6 +39,7 @@
       {{ hw.sync.label if hw.sync else '' }} &#8635;
     </button>
     <div class="hw-actions">
+      <a class="btn{% if review_count %} review-waiting{% endif %}" href="/homework/review">Review{% if review_count %} <span class="badge">{{ review_count }}</span>{% endif %}</a>
       <button class="btn" data-open="completed-sheet" data-load="/homework/completed?student={{ student.id }}" aria-label="Completed assignments">&#10003; Completed</button>
       <button class="btn active" data-open="add-homework" aria-label="Add assignment">+ Add</button>
     </div>
@@ -63,7 +70,7 @@
     <section class="hw-section">
       <h2 class="hw-group{% if hw.overdue %} overdue{% endif %}">Overdue{% if hw.overdue %} · {{ hw.overdue | length }}{% endif %}</h2>
       {% if hw.overdue %}
-      <ul class="hw-list">{% for item in hw.overdue %}{{ item_row(item, true) }}{% endfor %}</ul>
+      <ul class="hw-list">{% for item in hw.overdue %}{{ item_row(item, overdue=true) }}{% endfor %}</ul>
       {% else %}
       <p class="hw-none">Nothing overdue</p>
       {% endif %}

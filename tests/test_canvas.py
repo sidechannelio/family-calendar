@@ -4,9 +4,9 @@ from zoneinfo import ZoneInfo
 
 import pytest
 
-from app.services.homework import load_panel, sync_info, toggle_done
+from app.services.homework import load_panel, sync_info
 from app.sync.canvas import FeedError, parse_feed, short_course, split_summary, sync_feed
-from tests.conftest import student_feed
+from tests.conftest import student_feed, toggle_done
 
 NY = ZoneInfo("America/New_York")
 FEED = (Path(__file__).parent / "fixtures" / "canvas_feed.ics").read_bytes()

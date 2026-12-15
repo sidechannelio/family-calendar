@@ -56,7 +56,7 @@ class Settings(BaseSettings):
 
     data_dir: Path = Path("./data")
     app_timezone: str = "America/New_York"
-    family_members: str = "Parent One:orange,Parent Two:red,Child One:blue,Child Two:pink"
+    family_members: str = ""  # first run only; empty = start with no members (add in Settings)
     seed_sample_data: bool = True
     auth_mode: Literal["none"] = "none"
     canvas_ics_url: SecretStr = SecretStr("")

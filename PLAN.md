@@ -9,8 +9,8 @@
 | 5 | Google Calendar two-way: add/edit/delete; recurring edits default to one occurrence; Google event colors | Done |
 | 6 | Settings and parent mode: members/colors and .env options managed in Settings; parent PIN | Done |
 | 7 | Students and homework feeds: Canvas feeds per student in Settings; per-student homework tabs | Done |
-| 8 | Homework review: overdue statuses, parent approval, parent review queue | Next |
-| 9 | Month view (calendar and homework); hide declined invites | |
+| 8 | Homework review: overdue statuses, parent approval, parent review queue | Done |
+| 9 | Month view (calendar and homework); hide declined invites | Next |
 | 10 | Touch input and screen schedule: in-page keyboard, night dimming, sleep schedule | |
 | 11 | Household: shopping list, to-dos, recurring chores, meal planner | |
 | 12 | Screensaver: today's schedule, today's meals, 3-day weather, quote or riddle of the day | |
@@ -89,14 +89,17 @@
 - Homework identity is the Canvas assignment id from the item URL, not the raw UID, because
   overrides change the UID (see README). Falls back to the UID if a URL has no id.
 - Homework page: a tab per student (their color, "N due" badge); columns Due today,
-  Coming up, Overdue. Homework rows and check marks are keyed per student
+  Coming up, Overdue. Homework rows and statuses are keyed per student
   (`member_id`, `item_key`), so the same Canvas assignment can belong to two students.
 - Calendar and Homework are separate pages with big tabs; counts live on the student tabs.
 - Calendars added in Settings (.ics links/files) are stored in the database, not `.env`, so
   they apply without a restart and get backed up with the data volume.
 - Plain JS (`app/static/app.js`) swaps panel fragments; htmx not needed so far.
-- Completed assignments sheet (✓ Done) is the way to undo a mistaken check, since checked
-  past-due items otherwise drop off the panel.
+- Homework statuses (`homework_status`, history in `homework_status_log`): Submitted by
+  the student, Completed only by a parent; Blocked/Locked need "I emailed my teacher"
+  (attestation, nothing is sent). Parent = unlocked screen (or no PIN set).
+- Parent-only pages redirect to `/parent/unlock?next=…` and continue there after the PIN.
+- Fresh installs start with no family members unless FAMILY_MEMBERS is set.
 - Two-way edits target Google's instance id for a single occurrence and the recurring
   master only when "Every event in the series" is chosen explicitly.
 - Google API is called over plain HTTPS (`app/google/`), no Google client libraries.

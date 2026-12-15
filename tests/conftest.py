@@ -57,3 +57,13 @@ def student_feed(conn, name: str = "Delta",
             (member_id, url),
         ).lastrowid
     return member_id, feed_id
+
+
+def toggle_done(conn, item_id: int, now):
+    """Test shorthand for the old check mark: a parent marks the item completed, or sends a
+    completed one back."""
+    from app.services import homework as hw
+
+    item = hw.get_item(conn, item_id, now.tzinfo)
+    hw.set_status(conn, item, None if item.done else hw.COMPLETED, today=item.due_date,
+                  parent=True, now=now)

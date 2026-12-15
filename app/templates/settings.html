@@ -92,16 +92,22 @@
   <section class="card" id="feeds">
     <h2>Homework feeds</h2>
     {{ notice('feeds') }}
-    <p class="hint">Each student's Canvas calendar feed fills their tab on the Homework page. In Canvas: Calendar → Calendar Feed, then copy the link. The link works like a password, so it's never shown here again.</p>
+    <p class="hint">Each student's Canvas calendar feed fills their tab on the Homework page. With <strong>parent review</strong> on, checked work waits for a parent and late work gets Blocked/Locked/Expired statuses; with it off (say, for a college student), checking an item just marks it done. In Canvas: Calendar → Calendar Feed, then copy the link. The link works like a password, so it's never shown here again.</p>
     {% if feeds %}
     <table class="calendars">
-      <thead><tr><th>Student</th><th>Feed</th><th>Source</th><th>Status</th><th></th></tr></thead>
+      <thead><tr><th>Student</th><th>Feed</th><th>Source</th><th>Parent review</th><th>Status</th><th></th></tr></thead>
       <tbody>
       {% for f in feeds %}
         <tr>
           <td><span class="swatch" style="--c: {{ f.member_color }}"></span>{{ f.member_name }}</td>
           <td>{{ f.name }}</td>
           <td>{{ f.source }}</td>
+          <td>
+            <form method="post" action="/settings/feeds/{{ f.id }}/review">
+              {% if not f.needs_review %}<input type="hidden" name="review" value="1">{% endif %}
+              <button class="btn btn-toggle{% if f.needs_review %} on{% endif %}" aria-pressed="{{ 'true' if f.needs_review else 'false' }}" aria-label="Parent review for {{ f.member_name }}’s {{ f.name }}">{{ 'On' if f.needs_review else 'Off' }}</button>
+            </form>
+          </td>
           <td class="status">
             {% if f.last_error %}<span class="error">{{ f.last_error }}</span><br>{% endif %}
             {{ f.item_count or 0 }} assignments{% if f.updated %} · updated {{ f.updated }}{% endif %}
@@ -128,6 +134,7 @@
         <label>Name <input name="name" maxlength="80" placeholder="Canvas" autocomplete="off"></label>
       </div>
       <label>Canvas feed link <input name="url" type="url" inputmode="url" required placeholder="https://….instructure.com/feeds/calendars/user_….ics" autocomplete="off"></label>
+      <label class="check review-check"><input type="checkbox" name="review" value="1" checked> A parent reviews finished work</label>
       <button class="btn active">Add feed</button>
     </form>
     {% else %}

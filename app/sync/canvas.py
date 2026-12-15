@@ -118,7 +118,7 @@ def parse_feed(data: bytes, tz: tzinfo) -> list[FeedItem]:
 def apply_feed(conn: sqlite3.Connection, feed_id: int, items: list[FeedItem],
                now: datetime) -> None:
     """Upsert a feed's items for its student and mark ones it no longer lists as gone.
-    Never touches homework_done."""
+    Never touches homework statuses."""
     member_id = conn.execute("SELECT member_id FROM homework_feeds WHERE id = ?",
                              (feed_id,)).fetchone()[0]
     now_s = to_utc_str(now)
@@ -202,7 +202,7 @@ def sync_all(conn: sqlite3.Connection, tz: tzinfo, member_id: int | None = None,
 
 def add_feed(conn: sqlite3.Connection, member_id: int, name: str, url: str, tz: tzinfo,
              now: datetime | None = None,
-             fetcher: Callable[[str], bytes] | None = None) -> int:
+             fetcher: Callable[[str], bytes] | None = None, needs_review: bool = True) -> int:
     """Check the link works and is a Canvas-style feed, then save it and load its items.
     Raises FeedError with a message for the Settings page."""
     from app.sync.ics import IcsError, normalize_url
@@ -221,15 +221,16 @@ def add_feed(conn: sqlite3.Connection, member_id: int, name: str, url: str, tz: 
         raise FeedError(f"Couldn't download that link ({_redact(e, url)})") from None
     with conn:
         feed_id = conn.execute(
-            "INSERT INTO homework_feeds (member_id, name, url, created_at) VALUES (?, ?, ?, ?)",
-            (member_id, name, url, to_utc_str(now)),
+            "INSERT INTO homework_feeds (member_id, name, url, created_at, needs_review)"
+            " VALUES (?, ?, ?, ?, ?)",
+            (member_id, name, url, to_utc_str(now), int(needs_review)),
         ).lastrowid
     apply_feed(conn, feed_id, items, now)
     return feed_id
 
 
 def remove_feed(conn: sqlite3.Connection, feed_id: int) -> None:
-    """Forget a feed and its assignments. Check marks are kept, so re-adding the same feed
+    """Forget a feed and its assignments. Statuses are kept, so re-adding the same feed
     brings them back."""
     with conn:
         conn.execute("DELETE FROM homework WHERE feed_id = ? AND source = 'canvas'", (feed_id,))
@@ -258,8 +259,9 @@ def adopt_env_feed(conn: sqlite3.Connection, url: str) -> int | None:
         conn.execute("UPDATE homework SET member_id = ?,"
                      " feed_id = CASE source WHEN 'canvas' THEN ? END"
                      " WHERE member_id IS NULL", (member_id, feed_id))
-        conn.execute("UPDATE homework_done SET member_id = ? WHERE member_id IS NULL",
-                     (member_id,))
+        for table in ("homework_status", "homework_status_log"):
+            conn.execute(f"UPDATE {table} SET member_id = ? WHERE member_id IS NULL",
+                         (member_id,))
         old = conn.execute("SELECT * FROM sync_status WHERE source = ?", (SOURCE,)).fetchone()
         if old is not None:
             conn.execute(

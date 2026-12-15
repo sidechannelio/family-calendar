@@ -124,18 +124,17 @@ def test_removing_a_student_removes_their_feed_and_homework(client, settings, fe
 @time_machine.travel(NOW, tick=False)
 def test_two_students_in_the_same_class_keep_separate_check_marks(db):
     """The same Canvas assignment in two students' feeds is two items."""
-    from tests.conftest import student_feed
+    from tests.conftest import student_feed, toggle_done
 
     charlie, charlie_feed = student_feed(db, "Charlie", url=URL + "?c")
     delta, delta_feed = student_feed(db, "Delta", url=URL + "?d")
     for feed_id in (charlie_feed, delta_feed):
         assert canvas.sync_feed(db, feed_id, canvas.UTC, NOW, lambda _u: FEED)
-    from app.services import homework as hw
 
     item = db.execute("SELECT id FROM homework WHERE member_id = ? AND item_key ="
                       " 'canvas:assignment-1001'", (charlie,)).fetchone()[0]
-    hw.toggle_done(db, item, NOW)
-    done = dict(db.execute("SELECT member_id, COUNT(*) FROM homework_done GROUP BY member_id"))
+    toggle_done(db, item, NOW)
+    done = dict(db.execute("SELECT member_id, COUNT(*) FROM homework_status GROUP BY member_id"))
     assert done == {charlie: 1}
     assert db.execute("SELECT COUNT(*) FROM homework WHERE item_key = 'canvas:assignment-1001'"
                       ).fetchone()[0] == 2

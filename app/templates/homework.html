@@ -25,6 +25,10 @@
   </form>
 </dialog>
 
+<dialog id="status-sheet" class="sheet status-sheet"{% if student %} style="--c: {{ student.color }}"{% endif %}>
+  <div id="status-body" data-body></div>
+</dialog>
+
 <dialog id="completed-sheet" class="sheet sheet-tall" aria-labelledby="completed-title"{% if student %} style="--c: {{ student.color }}"{% endif %}>
   <div class="sheet-head">
     <h2 id="completed-title">Completed assignments</h2>

@@ -11,10 +11,9 @@ from app.services.homework import (
     delete_manual,
     load_completed,
     load_panel,
-    toggle_done,
 )
 from app.sync import canvas
-from tests.conftest import make_settings, student_feed
+from tests.conftest import make_settings, student_feed, toggle_done
 
 NY = ZoneInfo("America/New_York")
 FEED = (Path(__file__).parent / "fixtures" / "canvas_feed.ics").read_bytes()
@@ -94,7 +93,7 @@ def test_completed_lists_checked_items_newest_first(db):
     toggle_done(db, today.id, NOW + timedelta(minutes=5))
     done = load_completed(db, delta(db), NY)
     assert [i.id for i in done] == [today.id, overdue.id]
-    assert done[0].done_at == NOW + timedelta(minutes=5)
+    assert done[0].status_at == NOW + timedelta(minutes=5)
 
 
 def test_unchecking_from_completed_restores_overdue_item(db):
@@ -169,23 +168,25 @@ def test_columns_are_today_coming_up_overdue(client, settings):
 
 
 @time_machine.travel(NOW, tick=False)
-def test_badge_updates_on_toggle(client, settings):
+def test_checking_an_item_submits_it_and_clears_the_badge(client, settings):
     (delta,) = students(settings, "Delta")
     r = add(client, delta, "Poster", "2026-12-14")
     assert '<span class="badge">1 due</span>' in r.text  # tabs come back with the list
     item_id = re.search(r'data-post="/homework/(\d+)/toggle"', r.text)[1]
     r = client.post(f"/homework/{item_id}/toggle")
-    assert 'class="badge' not in r.text
+    assert 'class="badge' not in r.text.split("hw-actions")[0]
+    assert "Waiting for review" in r.text and 'aria-pressed="true"' in r.text
+    # Tapping again un-submits (until a parent has checked it).
+    r = client.post(f"/homework/{item_id}/toggle")
+    assert "Waiting for review" not in r.text and '<span class="badge">1 due</span>' in r.text
 
 
 @time_machine.travel(NOW, tick=False)
-def test_add_toggle_delete_through_routes(client, settings):
+def test_add_and_delete_through_routes(client, settings):
     (delta,) = students(settings, "Delta")
     r = add(client, delta, "  Poster  ", "2026-12-14")
     assert r.status_code == 200 and "Poster" in r.text
     item_id = re.search(r'data-post="/homework/(\d+)/toggle"', r.text)[1]
-    r = client.post(f"/homework/{item_id}/toggle")
-    assert 'aria-pressed="true"' in r.text
     r = client.post(f"/homework/{item_id}/delete")
     assert "Poster" not in r.text
 
@@ -197,22 +198,23 @@ def test_only_students_get_homework(client, settings):
 
 
 @time_machine.travel(NOW, tick=False)
-def test_completed_routes(client, settings):
+def test_completed_sheet_and_send_back(client, settings):
     charlie, delta = students(settings, "Charlie", "Delta")
-    r = add(client, delta, "Poster", "2026-12-10")
+    r = add(client, delta, "Poster", "2026-12-14")
     item_id = re.search(r'data-post="/homework/(\d+)/toggle"', r.text)[1]
     client.post(f"/homework/{item_id}/toggle")
+    client.post(f"/homework/{item_id}/review?action=approve")  # no PIN set: open
 
     r = client.get(f"/homework/completed?student={delta}")
     assert 'id="completed"' in r.text and "Poster" in r.text
     assert "checked Mon Dec 14, 12:00 PM" in r.text
     assert "Poster" not in client.get(f"/homework/completed?student={charlie}").text
 
-    # Un-checking from the sheet returns both fragments: sheet without it, panel with it.
-    r = client.post(f"/homework/{item_id}/toggle?view=completed")
+    # Sending back from the sheet returns both fragments: sheet without it, panel with it.
+    r = client.post(f"/homework/{item_id}/review?action=send_back&view=completed")
     sheet, panel = r.text.split('<div id="homework"')
-    assert "Poster" not in sheet and "Nothing checked off yet" in sheet
-    assert "Poster" in panel
+    assert "Poster" not in sheet and "Nothing completed yet" in sheet
+    assert "Poster" in panel and "Waiting for review" not in panel
 
 
 def test_blank_title_rejected(client, settings):
@@ -241,6 +243,7 @@ def test_env_feed_moves_to_first_student_with_its_check_marks(tmp_path, monkeypa
                      " VALUES ('canvas:assignment-1001', 'canvas', 'Old', '2026-12-14')")
         conn.execute("INSERT INTO homework_done (item_key, done_at)"
                      " VALUES ('canvas:assignment-1001', '2026-12-14T12:00:00Z')")
+    migrate(conn, until="009")  # 008 only: 009 turns check marks into statuses
     settings = make_settings(tmp_path, canvas_ics_url="https://x.example/feed.ics",
                              homework_member="Delta")
     with TestClient(create_app(settings)) as c:
@@ -250,8 +253,8 @@ def test_env_feed_moves_to_first_student_with_its_check_marks(tmp_path, monkeypa
         r = c.post(f"/homework/refresh?student={delta}")
         assert "Bellwork 1-1" in r.text and "Updated just now" in r.text
         assert 'aria-current="page">\n        Delta' in r.text
-        done = conn.execute("SELECT member_id FROM homework_done").fetchall()
-        assert [tuple(d) for d in done] == [(delta,)]
+        done = conn.execute("SELECT member_id, status FROM homework_status").fetchall()
+        assert [tuple(d) for d in done] == [(delta, "completed")]
         assert 'aria-pressed="true"' in r.text  # the old check mark still applies
     with TestClient(create_app(settings)):
         assert conn.execute("SELECT COUNT(*) FROM homework_feeds").fetchone()[0] == 1

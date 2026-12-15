@@ -1,0 +1,41 @@
+{# Parent review: per student, what's waiting. Buttons post and get this list back. #}
+{% macro when(item) %}{% set at = item.status_at.astimezone(tz) %}{{ at.strftime('%a %b') }} {{ at.day }}, {{ at.hour % 12 or 12 }}:{{ '%02d' % at.minute }} {{ at.strftime('%p') }}{% endmacro %}
+{% macro row(item, actions) %}
+<li class="review-row">
+  <div class="hw-text">
+    <span class="hw-title">{{ item.title }}</span>
+    <span class="hw-meta">Due {{ item.due_date.strftime('%a %b') }} {{ item.due_date.day }}{% if item.course %} · {{ item.course }}{% endif %}{% if item.url %} · <a href="{{ item.url }}" target="_blank" rel="noopener">Canvas</a>{% endif %}</span>
+    <span class="hw-status">{{ labels[item.status] }}{% if item.emailed_teacher %} · teacher emailed{% endif %} · {{ when(item) }}</span>
+  </div>
+  <div class="row-actions">
+    {% for action, label, primary in actions %}
+    <button class="btn btn-small{% if primary %} active{% endif %}" data-post="/homework/{{ item.id }}/review?action={{ action }}">{{ label }}</button>
+    {% endfor %}
+  </div>
+</li>
+{% endmacro %}
+<div id="review" class="review">
+  <div class="review-head">
+    <a class="btn" href="/homework">&#8249; Homework</a>
+    <h1>Homework review</h1>
+  </div>
+  {% for member, groups in queue %}
+  <section class="card review-card" style="--c: {{ member.color }}">
+    <h2><span class="swatch" style="--c: {{ member.color }}"></span>{{ member.name }}</h2>
+    {% if groups.submitted %}
+    <h3>Waiting for review · {{ groups.submitted | length }}</h3>
+    <ul class="review-list">{% for item in groups.submitted %}{{ row(item, [('approve', 'Completed', true), ('send_back', 'Send back', false)]) }}{% endfor %}</ul>
+    {% endif %}
+    {% if groups.stuck %}
+    <h3>Blocked or locked · {{ groups.stuck | length }}</h3>
+    <ul class="review-list">{% for item in groups.stuck %}{{ row(item, [('approve', 'Completed', false), ('expire', 'Expired', false), ('send_back', 'Send back', false)]) }}{% endfor %}</ul>
+    {% endif %}
+    {% if groups.expired %}
+    <h3>Marked expired (last 2 weeks)</h3>
+    <ul class="review-list">{% for item in groups.expired %}{{ row(item, [('send_back', 'Send back', false)]) }}{% endfor %}</ul>
+    {% endif %}
+  </section>
+  {% else %}
+  <section class="card"><p class="hw-none">Nothing to review.</p></section>
+  {% endfor %}
+</div>

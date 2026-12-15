@@ -51,7 +51,8 @@ def settings_page(
         "timezone": settings.app_timezone,
     }
     if not state["unlocked"]:
-        return templates.TemplateResponse(request, "settings_locked.html", common)
+        return templates.TemplateResponse(request, "locked.html",
+                                          {**common, "heading": "Settings"})
     now = datetime.now(UTC)
     account = db.execute("SELECT email, last_error, connected_at FROM google_account").fetchone()
     calendars = db.execute(
@@ -81,6 +82,7 @@ def settings_page(
              if f["last_success_at"] else None}
             for f in db.execute(
                 "SELECT f.id, f.name, f.url, f.member_id, f.last_success_at, f.last_error,"
+                " f.needs_review,"
                 " f.item_count, m.name AS member_name, m.color AS member_color"
                 " FROM homework_feeds f JOIN members m ON m.id = f.member_id"
                 " ORDER BY m.sort_order, m.name, f.name")
@@ -150,6 +152,7 @@ async def add_feed(
     member: str = Form(""),
     name: str = Form(""),
     url: str = Form(""),
+    review: str = Form(""),
     db: sqlite3.Connection = Depends(get_db),
     settings: Settings = Depends(get_settings),
 ) -> RedirectResponse:
@@ -157,7 +160,8 @@ async def add_feed(
     if not member.isdigit() or int(member) not in students:
         return _back("Pick which student this feed is for", "feeds")
     try:
-        await asyncio.to_thread(canvas.add_feed, db, int(member), name, url, settings.tz)
+        await asyncio.to_thread(canvas.add_feed, db, int(member), name, url, settings.tz,
+                                needs_review=bool(review))
     except canvas.FeedError as e:
         return _back(f"Couldn't add the feed: {e}", "feeds")
     return _back("Homework feed added", "feeds")
@@ -172,6 +176,17 @@ async def refresh_feed(
     _require_feed(db, feed_id)
     ok = await asyncio.to_thread(canvas.sync_feed, db, feed_id, settings.tz)
     return _back("Updated" if ok else "Couldn't update that feed (see below)", "feeds")
+
+
+@router.post("/settings/feeds/{feed_id}/review")
+def set_feed_review(
+    feed_id: int, review: str = Form(""), db: sqlite3.Connection = Depends(get_db),
+) -> RedirectResponse:
+    _require_feed(db, feed_id)
+    with db:
+        db.execute("UPDATE homework_feeds SET needs_review = ? WHERE id = ?",
+                   (int(bool(review)), feed_id))
+    return _back("Parent review turned " + ("on" if review else "off"), "feeds")
 
 
 @router.post("/settings/feeds/{feed_id}/delete")

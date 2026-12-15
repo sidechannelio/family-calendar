@@ -1,11 +1,19 @@
 <div id="completed" class="completed" data-body>
   {% if completed %}
-  <p class="completed-hint">Tap an item to un-check it. It goes back on the homework list.</p>
+  {% if completed | selectattr('needs_review') | list %}
+  {% if parent and parent.unlocked %}
+  <p class="completed-hint">Checked by a parent. <strong>Send back</strong> puts an item back on the list if it was checked by mistake.</p>
+  {% else %}
+  <p class="completed-hint">Checked by a parent. Unlock parent mode (lock button at the top) to send one back.</p>
+  {% endif %}
+  {% else %}
+  <p class="completed-hint">Tap <strong>Un-check</strong> to put an item back on the list.</p>
+  {% endif %}
   <ul class="hw-list">
     {% for item in completed %}
-    {% set checked = item.done_at.astimezone(tz) %}
+    {% set checked = item.status_at.astimezone(tz) %}
     <li class="hw-item done">
-      <button class="hw-row" data-post="/homework/{{ item.id }}/toggle?view=completed" aria-pressed="true" aria-label="Un-check {{ item.title }}">
+      <div class="hw-row">
         <span class="hw-box" aria-hidden="true">&#10003;</span>
         <span class="hw-text">
           <span class="hw-title">{{ item.title }}</span>
@@ -14,11 +22,16 @@
             · checked {{ checked.strftime('%a %b') }} {{ checked.day }}, {{ checked.hour % 12 or 12 }}:{{ '%02d' % checked.minute }} {{ checked.strftime('%p') }}
           </span>
         </span>
-      </button>
+      </div>
+      {% if not item.needs_review %}
+      <button class="btn btn-small" data-post="/homework/{{ item.id }}/toggle?view=completed">Un-check</button>
+      {% elif parent and parent.unlocked %}
+      <button class="btn btn-small" data-post="/homework/{{ item.id }}/review?action=send_back&amp;view=completed">Send back</button>
+      {% endif %}
     </li>
     {% endfor %}
   </ul>
   {% else %}
-  <p class="hw-none">Nothing checked off yet.</p>
+  <p class="hw-none">Nothing completed yet.</p>
   {% endif %}
 </div>

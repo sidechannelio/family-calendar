@@ -31,6 +31,10 @@
     return fetch(url, init).then(function (resp) {
       // A change that affects the whole page (e.g. a calendar event saved, parent mode
       // unlocked or needed): redraw it.
+      if (resp.headers.get("X-Location")) {
+        window.location.href = resp.headers.get("X-Location");
+        return "";
+      }
       if (resp.headers.get("X-Reload")) {
         window.location.reload();
         return "";

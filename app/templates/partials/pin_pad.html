@@ -1,5 +1,6 @@
 {# Number pad for the parent PIN. Works by touch; a physical keyboard can type into the field too. #}
 <form id="pin-form" class="pin-pad" method="post" action="/parent/unlock" data-swap="pin" autocomplete="off">
+  {% if next %}<input type="hidden" name="next" value="{{ next }}">{% endif %}
   <input class="pin-display" name="pin" type="password" inputmode="numeric" maxlength="8"
          autocomplete="off" aria-label="Parent PIN" placeholder="PIN">
   <p class="pin-error error" role="alert">{{ pin_error or '' }}</p>

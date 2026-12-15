@@ -12,7 +12,7 @@ from fastapi import APIRouter, Depends, Form, HTTPException, Request
 from fastapi.responses import HTMLResponse
 
 from app.config import Settings
-from app.deps import get_db, get_settings, templates
+from app.deps import get_db, get_settings, parent_state, require_parent, templates
 from app.routes.common import page_context
 from app.services import homework as hw
 from app.services.timeutil import local_today
@@ -36,7 +36,7 @@ def panel_context(db: sqlite3.Connection, settings: Settings, student_id: int | 
         )
         panel.sync = hw.sync_info(db, current.member.id, now, settings.canvas_refresh_minutes)
     return {"hw": panel, "tabs": tabs, "student": current.member if current else None,
-            "today": today}
+            "today": today, "review_count": hw.review_count(db)}
 
 
 def render_panel(request: Request, db: sqlite3.Connection, settings: Settings,
@@ -77,7 +77,15 @@ def completed(
 ) -> HTMLResponse:
     return templates.TemplateResponse(request, "partials/completed.html", {
         "completed": hw.load_completed(db, student, settings.tz), "tz": settings.tz,
+        "parent": parent_state(request, db),
     })
+
+
+def _item_or_404(db: sqlite3.Connection, item_id: int, settings: Settings) -> hw.HomeworkItem:
+    item = hw.get_item(db, item_id, settings.tz)
+    if item is None:
+        raise HTTPException(404)
+    return item
 
 
 @router.post("/{item_id}/toggle", response_class=HTMLResponse)
@@ -88,16 +96,132 @@ def toggle(
     db: sqlite3.Connection = Depends(get_db),
     settings: Settings = Depends(get_settings),
 ) -> HTMLResponse:
-    student = hw.toggle_done(db, item_id, datetime.now(UTC))
-    if student is None:
-        raise HTTPException(404)
+    """The quick check box. With parent review: Submitted <-> to do on items due today or
+    later; Completed items stay (a parent changes those). Without review: done <-> to do
+    on any item."""
+    item = _item_or_404(db, item_id, settings)
+    now = datetime.now(UTC)
+    if not item.needs_review:
+        new = None if item.status == hw.COMPLETED else hw.COMPLETED
+    elif item.status in (None, hw.SUBMITTED):
+        new = None if item.status else hw.SUBMITTED
+    else:
+        return render_panel(request, db, settings, item.member_id)
+    hw.set_status(db, item, new, today=local_today(settings.tz, now), now=now,
+                  parent=_is_parent(request, db))
     if view == "completed":
-        # Un-checking from the Completed sheet: refresh both the sheet and the panel.
+        # Un-checked from the Completed sheet: refresh both the sheet and the panel.
         return templates.TemplateResponse(request, "partials/completed_and_panel.html", {
-            "completed": hw.load_completed(db, student, settings.tz), "tz": settings.tz,
-            **panel_context(db, settings, student),
+            "completed": hw.load_completed(db, item.member_id, settings.tz), "tz": settings.tz,
+            "parent": parent_state(request, db),
+            **panel_context(db, settings, item.member_id),
         })
-    return render_panel(request, db, settings, student)
+    return render_panel(request, db, settings, item.member_id)
+
+
+def _is_parent(request: Request, db: sqlite3.Connection) -> bool:
+    # An unlocked parent screen, or any screen while no PIN is set (Settings warns).
+    return parent_state(request, db)["unlocked"]
+
+
+def status_sheet(request: Request, db: sqlite3.Connection, settings: Settings,
+                 item: hw.HomeworkItem, error: str | None = None,
+                 picked: tuple[str, bool] | None = None) -> HTMLResponse:
+    """The sheet's form; after an error it keeps the choice that was just submitted."""
+    today = local_today(settings.tz)
+    parent = _is_parent(request, db)
+    return templates.TemplateResponse(request, "partials/status_sheet.html", {
+        "item": item,
+        "choices": hw.allowed_statuses(item, today, parent),
+        "labels": hw.STATUS_LABELS,
+        "needs_email": hw.NEEDS_EMAIL,
+        "history": hw.history(db, item),
+        "error": error,
+        "selected": picked[0] if picked else item.status or "",
+        "emailed": picked[1] if picked else item.emailed_teacher,
+        "tz": settings.tz,
+        "parent": parent,
+    })
+
+
+@router.get("/{item_id}/status", response_class=HTMLResponse)
+def status_form(
+    item_id: int,
+    request: Request,
+    db: sqlite3.Connection = Depends(get_db),
+    settings: Settings = Depends(get_settings),
+) -> HTMLResponse:
+    return status_sheet(request, db, settings, _item_or_404(db, item_id, settings))
+
+
+@router.post("/{item_id}/status", response_class=HTMLResponse)
+def save_status(
+    item_id: int,
+    request: Request,
+    status: Annotated[str, Form()] = "",
+    emailed: Annotated[str, Form()] = "",
+    db: sqlite3.Connection = Depends(get_db),
+    settings: Settings = Depends(get_settings),
+) -> HTMLResponse:
+    item = _item_or_404(db, item_id, settings)
+    now = datetime.now(UTC)
+    try:
+        hw.set_status(db, item, status or None, today=local_today(settings.tz, now), now=now,
+                      parent=_is_parent(request, db), emailed_teacher=bool(emailed))
+    except hw.StatusError as e:
+        return status_sheet(request, db, settings, item, str(e), (status, bool(emailed)))
+    return render_panel(request, db, settings, item.member_id)
+
+
+REVIEW_ACTIONS = {"approve": hw.COMPLETED, "send_back": None, "expire": hw.EXPIRED}
+
+
+@router.post("/{item_id}/review", response_class=HTMLResponse,
+             dependencies=[Depends(require_parent)])
+def review_action(
+    item_id: int,
+    request: Request,
+    action: str,
+    view: str = "review",
+    db: sqlite3.Connection = Depends(get_db),
+    settings: Settings = Depends(get_settings),
+) -> HTMLResponse:
+    """Parent decisions: approve (Completed), send back (to do) or mark expired."""
+    if action not in REVIEW_ACTIONS:
+        raise HTTPException(422, "unknown action")
+    item = _item_or_404(db, item_id, settings)
+    now = datetime.now(UTC)
+    try:
+        hw.set_status(db, item, REVIEW_ACTIONS[action], today=local_today(settings.tz, now),
+                      now=now, parent=True, emailed_teacher=item.emailed_teacher)
+    except hw.StatusError as e:
+        raise HTTPException(422, str(e)) from None
+    if view == "completed":
+        # From the Completed sheet: refresh both the sheet and the panel.
+        return templates.TemplateResponse(request, "partials/completed_and_panel.html", {
+            "completed": hw.load_completed(db, item.member_id, settings.tz), "tz": settings.tz,
+            "parent": parent_state(request, db),
+            **panel_context(db, settings, item.member_id),
+        })
+    return templates.TemplateResponse(request, "partials/review_list.html",
+                                      review_context(db, settings))
+
+
+def review_context(db: sqlite3.Connection, settings: Settings) -> dict:
+    return {"queue": hw.review_queue(db, settings.tz, datetime.now(UTC)), "tz": settings.tz,
+            "labels": hw.STATUS_LABELS}
+
+
+@router.get("/review", response_class=HTMLResponse, dependencies=[Depends(require_parent)])
+def review_page(
+    request: Request,
+    db: sqlite3.Connection = Depends(get_db),
+    settings: Settings = Depends(get_settings),
+) -> HTMLResponse:
+    return templates.TemplateResponse(request, "review.html", {
+        **page_context(request, db, settings, "homework"),
+        **review_context(db, settings),
+    })
 
 
 @router.post("", response_class=HTMLResponse)
