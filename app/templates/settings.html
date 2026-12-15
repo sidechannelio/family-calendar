@@ -1,19 +1,99 @@
 {% extends "base.html" %}
 {% block title %}Settings{% endblock %}
+{% macro notice(section) %}{% if message and message_at == section %}<p class="notice">{{ message }}</p>{% endif %}{% endmacro %}
+{% macro option_field(o) %}
+  <label class="opt">
+    <span class="opt-label">{{ o.label }}</span>
+    {% if o.kind == 'int' %}
+      <span class="opt-input"><input name="{{ o.key }}" type="number" inputmode="numeric" min="0" max="1440" required value="{{ values[o.key] }}"> {{ o.unit }}</span>
+    {% elif o.kind == 'secret' %}
+      <input name="{{ o.key }}" type="password" autocomplete="new-password" placeholder="{{ 'Saved (hidden)' if values[o.key] else 'Not set' }}">
+    {% else %}
+      <input name="{{ o.key }}" type="text" autocomplete="off" spellcheck="false" value="{{ values[o.key] }}">
+    {% endif %}
+    {% if o.hint %}<span class="hint">{{ o.hint }}</span>{% endif %}
+  </label>
+{% endmacro %}
+{% macro options_form(section, groups) %}
+  <form method="post" action="/settings/options" class="options">
+    <input type="hidden" name="section" value="{{ section }}">
+    {% for o in options if o.group in groups %}{{ option_field(o) }}{% endfor %}
+    <button class="btn active">Save</button>
+  </form>
+{% endmacro %}
 {% block topbar %}
 <header class="topbar">
   <a class="btn" href="/week">&#8249; Calendar</a>
   <h1 class="page-title">Settings</h1>
+  <div class="page-controls"></div>
+  {% include "partials/parent_button.html" %}
 </header>
 {% endblock %}
 {% block body %}
 <main class="settings">
-  {% if message %}<p class="notice">{{ message }}</p>{% endif %}
+  {% if message and not message_at %}<p class="notice">{{ message }}</p>{% endif %}
 
-  <section class="card">
+  <section class="card" id="members">
+    <h2>Family</h2>
+    {{ notice('members') }}
+    <datalist id="palette">{% for hex in palette.values() %}<option value="{{ hex }}"></option>{% endfor %}</datalist>
+    <ul class="member-list">
+    {% for p in people %}
+      <li class="member-row" style="--c: {{ p.color }}">
+        <div class="move">
+          <form method="post" action="/settings/members/{{ p.id }}/move"><input type="hidden" name="step" value="-1"><button class="btn btn-small" aria-label="Move {{ p.name }} up"{% if loop.first %} disabled{% endif %}>&#9650;</button></form>
+          <form method="post" action="/settings/members/{{ p.id }}/move"><input type="hidden" name="step" value="1"><button class="btn btn-small" aria-label="Move {{ p.name }} down"{% if loop.last %} disabled{% endif %}>&#9660;</button></form>
+        </div>
+        <form method="post" action="/settings/members/{{ p.id }}" class="inline-form member-form">
+          <input type="color" name="color" value="{{ p.color | lower }}" list="palette" aria-label="Color for {{ p.name }}">
+          <input name="name" value="{{ p.name }}" maxlength="40" required aria-label="Name" autocomplete="off">
+          <label class="check"><input type="checkbox" name="student" value="1"{% if p.is_student %} checked{% endif %}> Student</label>
+          <button class="btn">Save</button>
+        </form>
+        <form method="post" action="/settings/members/{{ p.id }}/delete" onsubmit="return confirm('Remove {{ p.name }}? Their calendars and events will show as Family.')">
+          <button class="btn">Remove</button>
+        </form>
+      </li>
+    {% else %}
+      <li class="hint">No family members yet.</li>
+    {% endfor %}
+    </ul>
+    <form method="post" action="/settings/members" class="inline-form member-form member-add">
+      <input type="color" name="color" value="{{ palette.green | lower }}" list="palette" aria-label="Color">
+      <input name="name" maxlength="40" required placeholder="Name" aria-label="Name" autocomplete="off">
+      <label class="check"><input type="checkbox" name="student" value="1"> Student</label>
+      <button class="btn active">Add person</button>
+    </form>
+    <p class="hint">Colors are used for each person's events unless a Google event has its own color. Students will get their own homework tab.</p>
+  </section>
+
+  <section class="card" id="parent">
+    <h2>Parent PIN</h2>
+    {{ notice('parent') }}
+    {% if parent.pin_set %}
+      <p>A PIN is set. Settings, and later homework approvals, need it. Tap <strong>Parent</strong> in the top bar to lock again.</p>
+    {% else %}
+      <p class="error">No PIN yet: anyone at the screen can change settings. Set one now.</p>
+    {% endif %}
+    <form method="post" action="/settings/pin" class="inline-form pin-set">
+      <input name="pin" type="password" inputmode="numeric" pattern="[0-9]{4,8}" maxlength="8" required placeholder="{{ 'New PIN' if parent.pin_set else 'PIN' }}" aria-label="New PIN" autocomplete="new-password">
+      <input name="confirm" type="password" inputmode="numeric" pattern="[0-9]{4,8}" maxlength="8" required placeholder="Again" aria-label="Repeat the PIN" autocomplete="new-password">
+      <button class="btn active">{{ 'Change PIN' if parent.pin_set else 'Set PIN' }}</button>
+    </form>
+    <p class="hint">4 to 8 digits. Forgot it? Reset it on the server (see the README).</p>
+    {% if parent.pin_set %}
+      {{ options_form('parent', ['parent']) }}
+      <form method="post" action="/settings/pin/clear" onsubmit="return confirm('Remove the parent PIN? Anyone at the screen will be able to change settings.')">
+        <button class="btn">Remove PIN</button>
+      </form>
+    {% endif %}
+  </section>
+
+  <section class="card" id="google">
     <h2>Google Calendar</h2>
+    {{ notice('google') }}
     {% if not configured %}
-      <p>Add <code>GOOGLE_CLIENT_ID</code> and <code>GOOGLE_CLIENT_SECRET</code> to <code>.env</code> and restart to connect Google Calendar.</p>
+      <p>Enter the OAuth client from Google Cloud Console below, then connect.</p>
     {% elif not account %}
       <p>Connect the Google account that can see the family's calendars. You only do this once.</p>
       <a class="btn active" href="/auth/google/start">Connect Google account</a>
@@ -67,13 +147,19 @@
         </table>
         <button class="btn active">Save</button>
       </form>
-      <p class="hint">Events take the color of the person they're assigned to. Person colors are set in <code>FAMILY_MEMBERS</code> in <code>.env</code>.</p>
+      <p class="hint">Events take the color of the person they're assigned to (set under Family above).</p>
     {% endif %}
+    <details class="credentials"{% if not configured %} open{% endif %}>
+      <summary>Google OAuth client</summary>
+      {{ options_form('google', ['google']) }}
+      {% if account %}<p class="hint">Changing the client after connecting means you'll need to disconnect and connect again.</p>{% endif %}
+    </details>
   </section>
 
-  <section class="card">
+  <section class="card" id="calendars">
     <h2>Other calendars (.ics)</h2>
-    <p class="hint">Add any calendar that offers an iCal / .ics link (school, college, sports, work) or an exported .ics file. Links are checked every 30 minutes; uploaded files stay as they are until you upload again.</p>
+    {{ notice('calendars') }}
+    <p class="hint">Add any calendar that offers an iCal / .ics link (school, college, sports, work) or an exported .ics file. Links are checked every {{ ics_minutes }} minutes; uploaded files stay as they are until you upload again.</p>
 
     {% if ics_calendars %}
     <table class="calendars">
@@ -124,6 +210,21 @@
       <label>.ics file <input name="file" type="file" accept=".ics,text/calendar"></label>
       <button class="btn active">Add calendar</button>
     </form>
+  </section>
+
+  <section class="card" id="sync">
+    <h2>Updates and homework</h2>
+    {{ notice('sync') }}
+    {{ options_form('sync', ['sync', 'homework']) }}
+  </section>
+
+  <section class="card" id="server">
+    <h2>Server</h2>
+    <p class="hint">These are set in the server's <code>.env</code> file and need a restart to change.</p>
+    <dl class="server-info">
+      <dt>Time zone</dt><dd>{{ timezone }}</dd>
+      <dt>Data folder</dt><dd><code>{{ data_dir }}</code></dd>
+    </dl>
   </section>
 </main>
 {% endblock %}

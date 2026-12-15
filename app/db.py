@@ -43,13 +43,23 @@ def migrate(conn: sqlite3.Connection) -> list[str]:
     return newly_applied
 
 
-def sync_members(conn: sqlite3.Connection, specs: list[MemberSpec]) -> None:
-    """Upsert members from config by name; order follows the config list."""
+def seed_members(conn: sqlite3.Connection, specs: list[MemberSpec], student: str = "") -> bool:
+    """Fill the members table from config the first time. After that, Settings owns the list
+    (even if every member is removed later, they aren't re-added on restart).
+
+    `student` (HOMEWORK_MEMBER) is flagged as a student if nobody is flagged yet.
+    Returns True if members were added.
+    """
+    added = False
     with conn:
-        for order, spec in enumerate(specs):
-            conn.execute(
-                "INSERT INTO members (name, color, sort_order) VALUES (?, ?, ?)"
-                " ON CONFLICT (name) DO UPDATE SET color = excluded.color,"
-                " sort_order = excluded.sort_order",
-                (spec.name, spec.color, order),
-            )
+        seeded = conn.execute("SELECT 1 FROM app_settings WHERE key = 'members_seeded'").fetchone()
+        if not seeded:
+            if conn.execute("SELECT COUNT(*) FROM members").fetchone()[0] == 0:
+                for order, spec in enumerate(specs):
+                    conn.execute("INSERT INTO members (name, color, sort_order) VALUES (?, ?, ?)",
+                                 (spec.name, spec.color, order))
+                added = bool(specs)
+            conn.execute("INSERT INTO app_settings (key, value) VALUES ('members_seeded', '1')")
+            if student:
+                conn.execute("UPDATE members SET is_student = 1 WHERE name = ?", (student,))
+    return added

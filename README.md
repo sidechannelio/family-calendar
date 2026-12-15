@@ -38,25 +38,37 @@ real feed's structure (no real names or assignments). Google sync is covered in
 recurrence rules in `tests/test_recurrence.py`, .ics calendars in `tests/test_ics.py`, and
 event colors and two-way editing in `tests/test_google_writes.py`.
 
-## Configuration (`.env`)
+## Configuration
+
+Most options are managed in **Settings** (parent PIN required once one is set) and stored in
+the database, so they apply immediately with no restart. `.env` provides first-run defaults
+for those and holds the server-level options that can't be changed from the screen.
+
+**`.env` only** (restart to change):
 
 | Variable | Default | Notes |
 |---|---|---|
 | `DATA_DIR` | `./data` | Container uses `/data` |
 | `APP_TIMEZONE` | `America/New_York` | All day boundaries are computed in this zone |
-| `FAMILY_MEMBERS` | placeholders | `Name:color,...`; colors: orange, red, blue, pink, green, purple, teal, yellow or `#hex`. Kept out of git on purpose |
-| `SEED_SAMPLE_DATA` | `true` | Sample events for the current week; `false` removes them |
 | `AUTH_MODE` | `none` | Open on the LAN. Auth modes plug into `app/auth.py` later |
-| `CANVAS_ICS_URL` | empty | Canvas calendar feed. Secret: contains a private token. Empty disables homework sync |
-| `CANVAS_REFRESH_MINUTES` | `30` | Feed polling interval |
-| `HOMEWORK_MEMBER` | empty | Whose homework it is (a `FAMILY_MEMBERS` name); tints the panel |
-| `HOMEWORK_OVERDUE_DAYS` | `7` | Unchecked items due within this many past days show as overdue |
-| `HOMEWORK_UPCOMING_DAYS` | `7` | How far ahead the panel looks |
-| `GOOGLE_CLIENT_ID` / `GOOGLE_CLIENT_SECRET` | empty | Web OAuth client. Secret. Empty disables Google sync |
-| `GOOGLE_REDIRECT_URI` | `http://localhost:8765/auth/google/callback` | Must match the client's authorized redirect URI |
-| `GOOGLE_REFRESH_MINUTES` | `5` | Incremental sync interval |
-| `ICS_REFRESH_MINUTES` | `30` | How often calendars added from .ics links are re-downloaded |
+| `SEED_SAMPLE_DATA` | `true` | Sample events for the current week; `false` removes them |
+| `CANVAS_ICS_URL` | empty | Canvas feed. Secret: contains a private token. Moves to Settings in Milestone 7 |
+| `HOMEWORK_MEMBER` | empty | Whose homework it is (a member's name). Replaced by the Student flag in Milestone 7 |
 | `LOG_LEVEL` | `info` | |
+
+**Defaults for Settings** (a value saved in Settings wins over `.env` from then on):
+
+| Variable | Default | Settings section |
+|---|---|---|
+| `FAMILY_MEMBERS` | placeholders | Family. Only used to fill an empty database the first time; `Name:color,...` with orange, red, blue, pink, green, purple, teal, yellow or `#hex` |
+| `GOOGLE_CLIENT_ID` / `GOOGLE_CLIENT_SECRET` | empty | Google Calendar → Google OAuth client. The secret is write-only in Settings |
+| `GOOGLE_REDIRECT_URI` | `http://localhost:8765/auth/google/callback` | Same; must match the client's authorized redirect URI |
+| `GOOGLE_REFRESH_MINUTES` | `5` | Updates and homework |
+| `ICS_REFRESH_MINUTES` | `30` | Updates and homework |
+| `CANVAS_REFRESH_MINUTES` | `30` | Updates and homework |
+| `HOMEWORK_OVERDUE_DAYS` | `7` | Updates and homework: unchecked items due within this many past days show as overdue |
+| `HOMEWORK_UPCOMING_DAYS` | `7` | Updates and homework |
+| `PARENT_UNLOCK_MINUTES` | `5` | Parent PIN: relock after this long without a parent action |
 
 `.env` and `data/` are git-ignored. Secrets are never logged (`SecretStr`).
 
@@ -75,7 +87,9 @@ the `calendar-data` volume.
 
 ```
 app/
-  main.py          app factory; startup runs migrations, syncs members, seeds samples
+  main.py          app factory; startup runs migrations, seeds members (first run), loads
+                   Settings options, seeds samples
+  cli.py           server commands (clear-pin, set-pin)
   config.py        settings from env, member/color parsing
   db.py            SQLite connection + plain-SQL migration runner (app/migrations/)
   auth.py          single place where access control plugs in
@@ -84,10 +98,12 @@ app/
                    writes.py (create/edit/delete events)
   routes/          health.py (/healthz), views.py (/week), homework.py (/homework + actions),
                    settings.py (/settings, Google sign-in, .ics calendars), common.py (top bar),
-                   events.py (event details and add/edit/delete sheets)
+                   events.py (event details and add/edit/delete sheets),
+                   parent.py (PIN unlock/lock)
   services/        timeutil.py (TZ/DST helpers), calendar.py (day layout),
                    homework.py (panel grouping, check-offs, sync freshness),
-                   recurrence.py (RRULE expansion)
+                   recurrence.py (RRULE expansion), members.py (family list),
+                   prefs.py (Settings options over .env), parent.py (PIN, parent mode)
   sync/            canvas.py (feed parse + apply), google.py (calendar sync), ics.py (.ics calendars),
                    scheduler.py (periodic jobs)
   templates/, static/
@@ -105,7 +121,22 @@ Data conventions:
 - **Calendar** (`/week`): the family week, full width, color-coded by person.
 - **Homework** (`/homework`): overdue, due today, and the coming week in three columns.
   The Homework tab shows "N due" (red when something is overdue) from either page.
-- **Settings** (⚙): Google Calendar and other calendars.
+- **Settings** (⚙): family members and colors, parent PIN, Google Calendar, other
+  calendars, update intervals. Parent-only once a PIN is set.
+
+## Parent mode
+
+- Set a 4–8 digit PIN under Settings → Parent PIN. Until one is set, anyone can change
+  settings (the page says so).
+- With a PIN, Settings shows a number pad. The lock button in the top bar unlocks a screen
+  for `PARENT_UNLOCK_MINUTES` after the last parent action, and tapping **Parent** locks it
+  right away. Each browser (kiosk, phone, laptop) unlocks separately.
+- Stored as a salted scrypt hash in the database. Five wrong tries lock the pad for a
+  minute. Unlocked screens are held in memory, so a server restart relocks them all, and
+  changing the PIN signs out every other screen.
+- Forgot the PIN? On the server:
+  `docker compose exec calendar python -m app.cli clear-pin` (or `uv run python -m app.cli
+  clear-pin` locally), then set a new one in Settings. `set-pin` sets one directly.
 
 ## Homework (Canvas)
 
@@ -208,5 +239,5 @@ This holds a child's schedule. Plan:
 
 - On the LAN the kiosk opens `http://<server-ip>:8765` with no login (`AUTH_MODE=none`).
 - Nothing is exposed to the internet except through Cloudflare Tunnel + Cloudflare Access
-  on `calendar.example.com` (Milestone 6). An app-level check (Cloudflare Access JWT or
+  on `calendar.example.com` (Milestone 14). An app-level check (Cloudflare Access JWT or
   a kiosk device token) can be switched on via `AUTH_MODE` without touching routes.

@@ -1,4 +1,9 @@
-"""Settings page: Google sign-in and calendars, and calendars added from .ics links/files."""
+"""Settings page: family members, parent PIN, options, Google sign-in and calendars, and
+calendars added from .ics links/files.
+
+Everything here except the page itself and the Google callback needs parent mode; the page
+shows the PIN pad instead when it's locked.
+"""
 
 from __future__ import annotations
 
@@ -11,39 +16,57 @@ from urllib.parse import quote
 from fastapi import APIRouter, Depends, Form, HTTPException, Request, UploadFile
 from fastapi.responses import HTMLResponse, RedirectResponse
 
-from app.config import Settings
-from app.deps import get_db, get_settings, templates
+from app.config import PALETTE, Settings
+from app.deps import get_db, get_settings, parent_state, require_parent, templates
 from app.google import auth
 from app.google.http import Transport
+from app.routes.parent import set_parent_cookie
+from app.services import members as people
+from app.services import parent, prefs
 from app.services.calendar import load_members
 from app.services.homework import ago
 from app.services.timeutil import parse_utc_str
 from app.sync import google, ics
 
 log = logging.getLogger(__name__)
-router = APIRouter()
+page_router = APIRouter()
+router = APIRouter(dependencies=[Depends(require_parent)])
 
 
 def get_transport(request: Request) -> Transport:
     return request.app.state.google_transport
 
 
-@router.get("/settings", response_class=HTMLResponse)
+@page_router.get("/settings", response_class=HTMLResponse)
 def settings_page(
     request: Request,
     db: sqlite3.Connection = Depends(get_db),
     settings: Settings = Depends(get_settings),
 ) -> HTMLResponse:
+    state = parent_state(request, db)
+    common = {
+        "parent": state,
+        "message": request.query_params.get("msg"),
+        "message_at": request.query_params.get("at", ""),
+        "timezone": settings.app_timezone,
+    }
+    if not state["unlocked"]:
+        return templates.TemplateResponse(request, "settings_locked.html", common)
     now = datetime.now(UTC)
     account = db.execute("SELECT email, last_error, connected_at FROM google_account").fetchone()
     calendars = db.execute(
         "SELECT * FROM google_calendars ORDER BY is_primary DESC, selected DESC, summary"
     ).fetchall()
     return templates.TemplateResponse(request, "settings.html", {
+        **common,
         "configured": settings.google_configured,
         "account": account,
         "calendars": calendars,
         "members": load_members(db),
+        "people": people.list_all(db),
+        "palette": PALETTE,
+        "options": prefs.OPTIONS,
+        "values": prefs.display_values(settings),
         "synced_ago": {c["id"]: ago(now - parse_utc_str(c["last_synced_at"]))
                        for c in calendars if c["last_synced_at"]},
         "ics_calendars": [
@@ -52,9 +75,107 @@ def settings_page(
              if c["last_success_at"] else None}
             for c in db.execute("SELECT * FROM ics_calendars ORDER BY name")
         ],
-        "message": request.query_params.get("msg"),
-        "timezone": settings.app_timezone,
+        "ics_minutes": settings.ics_refresh_minutes,
+        "data_dir": str(settings.data_dir),
     })
+
+
+# ---------- Family members ----------
+
+@router.post("/settings/members")
+def add_member(
+    name: str = Form(""),
+    color: str = Form(""),
+    student: str = Form(""),
+    db: sqlite3.Connection = Depends(get_db),
+) -> RedirectResponse:
+    try:
+        people.add(db, name, color, bool(student))
+    except people.MemberError as e:
+        return _back(str(e), "members")
+    return _back(f"Added {' '.join(name.split())}", "members")
+
+
+@router.post("/settings/members/{member_id}")
+def update_member(
+    member_id: int,
+    name: str = Form(""),
+    color: str = Form(""),
+    student: str = Form(""),
+    db: sqlite3.Connection = Depends(get_db),
+) -> RedirectResponse:
+    _require_member(db, member_id)
+    try:
+        people.update(db, member_id, name, color, bool(student))
+    except people.MemberError as e:
+        return _back(str(e), "members")
+    return _back("Saved", "members")
+
+
+@router.post("/settings/members/{member_id}/move")
+def move_member(
+    member_id: int, step: int = Form(0), db: sqlite3.Connection = Depends(get_db),
+) -> RedirectResponse:
+    _require_member(db, member_id)
+    people.move(db, member_id, -1 if step < 0 else 1)
+    return _back("Order saved", "members")
+
+
+@router.post("/settings/members/{member_id}/delete")
+def delete_member(member_id: int, db: sqlite3.Connection = Depends(get_db)) -> RedirectResponse:
+    _require_member(db, member_id)
+    people.delete(db, member_id)
+    return _back("Removed. Their calendars and events now show as Family.", "members")
+
+
+def _require_member(db: sqlite3.Connection, member_id: int) -> None:
+    if not people.exists(db, member_id):
+        raise HTTPException(404)
+
+
+# ---------- Parent PIN and options ----------
+
+@router.post("/settings/pin")
+def set_pin(
+    request: Request,
+    pin: str = Form(""),
+    confirm: str = Form(""),
+    db: sqlite3.Connection = Depends(get_db),
+    settings: Settings = Depends(get_settings),
+) -> RedirectResponse:
+    try:
+        parent.set_pin(db, pin, confirm)
+    except parent.PinError as e:
+        return _back(str(e), "parent")
+    # A new PIN signs out every other screen; this one stays unlocked.
+    sessions: parent.ParentSessions = request.app.state.parent_sessions
+    sessions.lock_all()
+    token = sessions.unlock(db, pin, timedelta(minutes=settings.parent_unlock_minutes))
+    resp = _back("Parent PIN saved", "parent")
+    set_parent_cookie(resp, request, token)
+    return resp
+
+
+@router.post("/settings/pin/clear")
+def clear_pin(request: Request, db: sqlite3.Connection = Depends(get_db)) -> RedirectResponse:
+    parent.clear_pin(db)
+    request.app.state.parent_sessions.lock_all()
+    return _back("Parent PIN removed. Anyone can change settings now.", "parent")
+
+
+@router.post("/settings/options")
+async def save_options(
+    request: Request,
+    db: sqlite3.Connection = Depends(get_db),
+) -> RedirectResponse:
+    form = await request.form()
+    section = str(form.get("section", ""))
+    values = {k: str(v) for k, v in form.items() if k in prefs.KEYS}
+    try:
+        request.app.state.settings = prefs.save(db, request.app.state.base_settings, values)
+    except prefs.OptionsError as e:
+        return _back(str(e), section)
+    return _back("Saved", section)
 
 
 def _member_or_none(db: sqlite3.Connection, raw: str) -> int | None:
@@ -78,8 +199,8 @@ async def add_ics(
             url=url.strip() or None, content=content or None,
         )
     except ics.IcsError as e:
-        return _back(f"Couldn't add the calendar: {e}")
-    return _back(f"Added “{' '.join(name.split())}”")
+        return _back(f"Couldn't add the calendar: {e}", "calendars")
+    return _back(f"Added “{' '.join(name.split())}”", "calendars")
 
 
 @router.post("/settings/ics/{cal_id}")
@@ -91,7 +212,7 @@ def update_ics(
 ) -> RedirectResponse:
     _require_ics(db, cal_id)
     ics.update(db, cal_id, name, _member_or_none(db, member))
-    return _back("Saved")
+    return _back("Saved", "calendars")
 
 
 @router.post("/settings/ics/{cal_id}/refresh")
@@ -102,14 +223,14 @@ async def refresh_ics(
 ) -> RedirectResponse:
     _require_ics(db, cal_id)
     ok = await asyncio.to_thread(ics.refresh, db, cal_id, settings.tz)
-    return _back("Updated" if ok else "Couldn't update that calendar (see below)")
+    return _back("Updated" if ok else "Couldn't update that calendar (see below)", "calendars")
 
 
 @router.post("/settings/ics/{cal_id}/delete")
 def delete_ics(cal_id: int, db: sqlite3.Connection = Depends(get_db)) -> RedirectResponse:
     _require_ics(db, cal_id)
     ics.remove(db, cal_id)
-    return _back("Calendar removed")
+    return _back("Calendar removed", "calendars")
 
 
 def _require_ics(db: sqlite3.Connection, cal_id: int) -> None:
@@ -134,7 +255,8 @@ async def save_calendars(
         choices[str(cal_id)] = (cal_id in shown, member)
     google.set_selection(db, choices)
     ok = await asyncio.to_thread(google.sync_all, db, settings, transport)
-    return _back("Saved and synced" if ok else "Saved, but syncing hit a problem (see below)")
+    message = "Saved and synced" if ok else "Saved, but syncing hit a problem (see below)"
+    return _back(message, "google")
 
 
 @router.post("/settings/google/sync")
@@ -144,7 +266,7 @@ async def sync_now(
     transport: Transport = Depends(get_transport),
 ) -> RedirectResponse:
     ok = await asyncio.to_thread(google.sync_all, db, settings, transport)
-    return _back("Synced" if ok else "Sync hit a problem (see below)")
+    return _back("Synced" if ok else "Sync hit a problem (see below)", "google")
 
 
 @router.get("/auth/google/start")
@@ -153,12 +275,14 @@ def google_start(
     settings: Settings = Depends(get_settings),
 ) -> RedirectResponse:
     if not settings.google_configured:
-        return _back("Set GOOGLE_CLIENT_ID and GOOGLE_CLIENT_SECRET in .env first")
+        return _back("Enter the Google client ID and secret first", "google")
     state = auth.new_state(db, datetime.now(UTC))
     return RedirectResponse(auth.auth_url(settings, state), status_code=303)
 
 
-@router.get("/auth/google/callback")
+# Not behind parent mode: Google's redirect lands here, and the single-use state issued by
+# /auth/google/start (which is) already proves the sign-in began on an unlocked screen.
+@page_router.get("/auth/google/callback")
 async def google_callback(
     request: Request,
     db: sqlite3.Connection = Depends(get_db),
@@ -168,20 +292,20 @@ async def google_callback(
     params = request.query_params
     now = datetime.now(UTC)
     if not auth.consume_state(db, params.get("state", ""), now):
-        return _back("Sign-in link expired or was not started here; try again")
+        return _back("Sign-in link expired or was not started here; try again", "google")
     if params.get("error"):
-        return _back(f"Google sign-in was not completed ({params['error'][:50]})")
+        return _back(f"Google sign-in was not completed ({params['error'][:50]})", "google")
     code = params.get("code")
     if not code:
-        return _back("Google did not return a sign-in code; try again")
+        return _back("Google did not return a sign-in code; try again", "google")
     try:
         await asyncio.to_thread(auth.exchange_code, db, settings, code, now, transport)
         session = auth.GoogleSession(db, settings, transport, now)
         await asyncio.to_thread(google.refresh_calendar_list, session, db)
     except (auth.GoogleError, OSError) as e:
         log.warning("google sign-in failed: %s", e)
-        return _back("Google sign-in failed; check the server log and try again")
-    return _back("Connected. Choose which calendars to show.")
+        return _back("Google sign-in failed; check the server log and try again", "google")
+    return _back("Connected. Choose which calendars to show.", "google")
 
 
 @router.post("/auth/google/disconnect")
@@ -190,7 +314,7 @@ def google_disconnect(
     transport: Transport = Depends(get_transport),
 ) -> RedirectResponse:
     auth.disconnect(db, transport)
-    return _back("Disconnected from Google")
+    return _back("Disconnected from Google", "google")
 
 
 def sync_warnings(db: sqlite3.Connection, settings: Settings, now: datetime) -> list[str]:
@@ -223,5 +347,12 @@ def google_status(db: sqlite3.Connection, settings: Settings, now: datetime) -> 
     return None
 
 
-def _back(message: str) -> RedirectResponse:
-    return RedirectResponse(f"/settings?msg={quote(message)}", status_code=303)
+def _back(message: str, section: str = "") -> RedirectResponse:
+    """Back to Settings, showing the message in (and scrolled to) the given section."""
+    if section not in SECTIONS:
+        return RedirectResponse(f"/settings?msg={quote(message)}", status_code=303)
+    return RedirectResponse(f"/settings?msg={quote(message)}&at={section}#{section}",
+                            status_code=303)
+
+
+SECTIONS = ("members", "parent", "google", "calendars", "sync")

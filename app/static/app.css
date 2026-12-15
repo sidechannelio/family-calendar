@@ -441,3 +441,62 @@ button.chip:active, button.event:active { filter: brightness(0.92); }
 .swatch-pick input:checked + .swatch-default { border-color: var(--accent); background: var(--accent); color: #fff; }
 .swatch-pick input:focus-visible + span { outline: 3px solid var(--accent); outline-offset: 2px; }
 .sheet { max-height: 92vh; overflow-y: auto; }
+
+/* ---------- Parent mode ---------- */
+
+.btn-parent { display: inline-flex; align-items: center; gap: 8px; font: inherit; font-weight: 650; cursor: pointer; }
+.btn-parent svg { width: 30px; height: 30px; fill: none; stroke: currentColor; stroke-width: 2; }
+.btn-parent.unlocked { background: #E8B500; border-color: #E8B500; color: var(--text); }
+.topbar .btn-parent { margin-left: auto; }
+.topbar .btn-parent + .btn-gear { margin-left: 0; }
+
+.pin-pad { display: flex; flex-direction: column; align-items: center; gap: 10px; }
+.pin-display {
+  width: 100%; max-width: 320px; min-height: var(--touch); text-align: center;
+  font: inherit; font-size: 2rem; letter-spacing: 0.4em;
+  border: 2px solid var(--line); border-radius: 12px; background: var(--surface); color: var(--text);
+}
+.pin-error { min-height: 1.4em; margin: 0; font-weight: 650; }
+.pin-keys { display: grid; grid-template-columns: repeat(3, 96px); gap: 12px; }
+.pin-key {
+  height: 80px; font: inherit; font-size: 1.8rem; font-weight: 650; cursor: pointer;
+  border: 2px solid var(--line); border-radius: 16px; background: var(--surface); color: var(--text);
+}
+.pin-key:active { background: var(--line); }
+.pin-ok { background: var(--accent); border-color: var(--accent); color: #fff; font-size: 1.3rem; }
+.pin-sheet { width: 420px; }
+.settings-locked { display: flex; justify-content: center; }
+.pin-card { width: 440px; text-align: center; align-self: flex-start; }
+
+/* ---------- Settings: family, options ---------- */
+
+.settings .card { scroll-margin-top: 16px; }
+.member-list { list-style: none; margin: 0 0 12px; padding: 0; }
+.member-row { display: flex; align-items: center; gap: 10px; padding: 10px 0; border-top: 2px solid var(--line); }
+.member-row .move { display: flex; gap: 6px; }
+.member-row .move .btn:disabled { opacity: 0.3; }
+.member-form input[type=color] {
+  width: 64px; min-height: 52px; padding: 4px; border-radius: 10px; border: 2px solid var(--line);
+  background: var(--surface); cursor: pointer;
+}
+.member-form input[name=name] { width: 240px; }
+.member-form .check { display: flex; align-items: center; gap: 8px; font-weight: 600; }
+.member-form .check input { width: 32px; height: 32px; min-height: 0; accent-color: var(--accent); }
+.member-add { padding-top: 12px; border-top: 2px solid var(--line); }
+.pin-set input { width: 180px; }
+.pin-set + .hint { margin-top: 6px; }
+.options { display: flex; flex-direction: column; gap: 14px; max-width: 760px; margin: 12px 0; }
+.opt { display: flex; flex-direction: column; gap: 6px; font-weight: 650; }
+.opt input {
+  font: inherit; min-height: 52px; padding: 0 12px; border-radius: 10px;
+  border: 2px solid var(--line); background: var(--surface); color: var(--text);
+}
+.opt-input { display: flex; align-items: center; gap: 10px; font-weight: 500; }
+.opt-input input { width: 120px; }
+.opt .hint { font-weight: 400; }
+.options .btn { align-self: flex-start; }
+.credentials { margin-top: 16px; border-top: 2px solid var(--line); padding-top: 12px; }
+.credentials summary { font-weight: 650; cursor: pointer; min-height: 44px; display: flex; align-items: center; }
+.server-info { display: grid; grid-template-columns: max-content 1fr; gap: 6px 20px; margin: 0; }
+.server-info dt { font-weight: 650; }
+.server-info dd { margin: 0; }

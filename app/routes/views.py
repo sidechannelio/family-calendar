@@ -42,7 +42,7 @@ def week(
             "prev_start": (first - timedelta(days=7)).isoformat(),
             "next_start": (first + timedelta(days=7)).isoformat(),
             "is_current_week": first == week_start(today),
-            **page_context(db, settings, "calendar"),
+            **page_context(request, db, settings, "calendar"),
         },
     )
 

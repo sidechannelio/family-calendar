@@ -1,0 +1,9 @@
+{% if parent and parent.pin_set and not parent.unlocked %}
+<dialog id="pin-sheet" class="sheet pin-sheet">
+  <div class="sheet-head">
+    <h2>Parent PIN</h2>
+    <button type="button" class="btn btn-small" data-close>Cancel</button>
+  </div>
+  {% include "partials/pin_pad.html" %}
+</dialog>
+{% endif %}

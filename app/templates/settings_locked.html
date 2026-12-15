@@ -1,0 +1,18 @@
+{% extends "base.html" %}
+{% block title %}Settings{% endblock %}
+{% block topbar %}
+<header class="topbar">
+  <a class="btn" href="/week">&#8249; Calendar</a>
+  <h1 class="page-title">Settings</h1>
+</header>
+{% endblock %}
+{% block pin_sheet %}{% endblock %}
+{% block body %}
+<main class="settings settings-locked">
+  <section class="card pin-card">
+    <h2>Parent PIN</h2>
+    <p class="hint">Settings are for parents. Enter the PIN to continue.</p>
+    {% include "partials/pin_pad.html" %}
+  </section>
+</main>
+{% endblock %}

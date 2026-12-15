@@ -7,7 +7,7 @@ import pytest
 from fastapi.testclient import TestClient
 
 from app.config import Settings
-from app.db import connect, migrate, sync_members
+from app.db import connect, migrate, seed_members
 from app.main import create_app
 
 
@@ -30,7 +30,7 @@ def settings(tmp_path: Path) -> Settings:
 def db(settings: Settings):
     conn = connect(settings.db_path)
     migrate(conn)
-    sync_members(conn, settings.members)
+    seed_members(conn, settings.members)
     yield conn
     conn.close()
 

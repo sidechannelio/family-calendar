@@ -6,7 +6,7 @@
   <title>{% block title %}Family Calendar{% endblock %}</title>
   <link rel="icon" type="image/png" sizes="120x120" href="{{ url_for('static', path='img/family_calendar.png') }}">
   <link rel="icon" sizes="32x32" href="/favicon.ico">
-  <link rel="stylesheet" href="{{ url_for('static', path='app.css') }}">
+  <link rel="stylesheet" href="{{ asset('app.css') }}">
 </head>
 <body data-timezone="{{ timezone }}">
   {% block topbar %}
@@ -17,10 +17,12 @@
     </div>
     {% include "partials/tabs.html" %}
     <div class="page-controls">{% block page_controls %}{% endblock %}</div>
+    {% include "partials/parent_button.html" %}
     <a class="btn btn-icon btn-gear" href="/settings" aria-label="Settings">&#9881;</a>
   </header>
   {% endblock %}
   {% block body %}{% endblock %}
-  <script src="{{ url_for('static', path='app.js') }}" defer></script>
+  {% block pin_sheet %}{% include "partials/pin_sheet.html" %}{% endblock %}
+  <script src="{{ asset('app.js') }}" defer></script>
 </body>
 </html>

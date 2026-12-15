@@ -25,13 +25,17 @@
 
   // Request a fragment and swap each top-level element in it for the element with the same id.
   function swap(url, init) {
+    init = init || {};
+    // Lets the server answer "parent PIN needed" with a reload instead of a redirect.
+    init.headers = { "X-Requested-With": "fetch" };
     return fetch(url, init).then(function (resp) {
-      if (!resp.ok) throw new Error("HTTP " + resp.status);
-      // A change that affects the whole page (e.g. a calendar event saved): redraw it.
+      // A change that affects the whole page (e.g. a calendar event saved, parent mode
+      // unlocked or needed): redraw it.
       if (resp.headers.get("X-Reload")) {
         window.location.reload();
         return "";
       }
+      if (!resp.ok) throw new Error("HTTP " + resp.status);
       return resp.text();
     }).then(function (html) {
       var tpl = document.createElement("template");
@@ -52,6 +56,15 @@
   function postAndSwap(url, body) {
     return swap(url, { method: "POST", body: body });
   }
+
+  // Parent PIN pad: digits append, the back key deletes, OK submits the form.
+  document.addEventListener("click", function (e) {
+    var key = e.target.closest("[data-pin-key]");
+    if (!key) return;
+    var input = key.closest("form").querySelector("input[name=pin]");
+    if (key.dataset.pinKey === "back") input.value = input.value.slice(0, -1);
+    else if (input.value.length < 8) input.value += key.dataset.pinKey;
+  });
 
   document.addEventListener("click", function (e) {
     var el = e.target.closest("[data-post], [data-get], [data-open], [data-close]");

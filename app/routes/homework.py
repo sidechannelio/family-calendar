@@ -53,7 +53,7 @@ def page(
     settings: Settings = Depends(get_settings),
 ) -> HTMLResponse:
     return templates.TemplateResponse(request, "homework.html", {
-        **page_context(db, settings, "homework"),
+        **page_context(request, db, settings, "homework"),
         **panel_context(db, settings),
     })
 

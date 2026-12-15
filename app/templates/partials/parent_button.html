@@ -1,0 +1,13 @@
+{# Top-bar lock: shows parent mode and locks/unlocks it. Hidden until a PIN is set. #}
+{% if parent and parent.pin_set %}
+  {% if parent.unlocked %}
+  <button type="button" class="btn btn-parent unlocked" data-post="/parent/lock" aria-label="Lock parent mode">
+    <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="4" y="10" width="16" height="11" rx="2"/><path d="M8 10V7a4 4 0 0 1 7.5-2"/></svg>
+    Parent
+  </button>
+  {% else %}
+  <button type="button" class="btn btn-parent" data-open="pin-sheet" aria-label="Unlock parent mode">
+    <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="4" y="10" width="16" height="11" rx="2"/><path d="M8 10V7a4 4 0 0 1 8 0v3"/></svg>
+  </button>
+  {% endif %}
+{% endif %}

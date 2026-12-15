@@ -6,16 +6,20 @@ from collections.abc import AsyncIterator
 from contextlib import asynccontextmanager
 from pathlib import Path
 
-from fastapi import FastAPI
+from fastapi import FastAPI, Request
+from fastapi.responses import RedirectResponse, Response
 from fastapi.staticfiles import StaticFiles
 
 from app import sample
 from app.auth import install_auth
 from app.config import Settings
-from app.db import connect, migrate, sync_members
+from app.db import connect, migrate, seed_members
+from app.deps import ParentRequired
 from app.google.http import urllib_transport
-from app.routes import events, health, homework, views
+from app.routes import events, health, homework, parent, views
 from app.routes import settings as settings_routes
+from app.services import prefs
+from app.services.parent import ParentSessions
 from app.services.timeutil import local_today
 from app.sync import canvas, google, ics
 from app.sync.scheduler import run_periodically
@@ -51,7 +55,9 @@ def create_app(settings: Settings | None = None) -> FastAPI:
             applied = migrate(conn)
             if applied:
                 log.info("applied migrations: %s", ", ".join(applied))
-            sync_members(conn, settings.members)
+            if seed_members(conn, settings.members, settings.homework_member):
+                log.info("added family members from FAMILY_MEMBERS")
+            app.state.settings = prefs.load(conn, settings)
             if settings.seed_sample_data:
                 count = sample.seed(conn, settings.tz, local_today(settings.tz))
                 log.info("seeded %d sample events", count)
@@ -61,24 +67,26 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         finally:
             conn.close()
 
+        def current() -> Settings:
+            return app.state.settings
+
         tasks = []
         url = settings.canvas_ics_url.get_secret_value()
         if url:
             tasks.append(asyncio.create_task(run_periodically(
-                "canvas", settings.canvas_refresh_minutes * 60,
-                lambda: _sync_canvas(settings, url),
+                "canvas", lambda: current().canvas_refresh_minutes * 60,
+                lambda: _sync_canvas(current(), url),
             )))
         else:
             log.info("CANVAS_ICS_URL not set; homework sync disabled")
-        if settings.google_configured:
-            tasks.append(asyncio.create_task(run_periodically(
-                "google", settings.google_refresh_minutes * 60,
-                lambda: _sync_google(settings, app.state.google_transport),
-            )))
-        else:
-            log.info("GOOGLE_CLIENT_ID/SECRET not set; Google Calendar sync disabled")
+        # Google can be configured later in Settings, so the job always runs and skips
+        # itself until a client ID and secret exist.
         tasks.append(asyncio.create_task(run_periodically(
-            "ics", settings.ics_refresh_minutes * 60, lambda: _sync_ics(settings),
+            "google", lambda: current().google_refresh_minutes * 60,
+            lambda: _sync_google(current(), app.state.google_transport),
+        )))
+        tasks.append(asyncio.create_task(run_periodically(
+            "ics", lambda: current().ics_refresh_minutes * 60, lambda: _sync_ics(current()),
         )))
         yield
         for task in tasks:
@@ -88,13 +96,25 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     app = FastAPI(
         title="Family Calendar", lifespan=lifespan, docs_url=None, redoc_url=None, openapi_url=None
     )
-    app.state.settings = settings
+    app.state.base_settings = settings  # from .env; Settings-page options layer on top
+    app.state.settings = settings  # replaced with the effective settings at startup
+    app.state.parent_sessions = ParentSessions()
     app.state.google_transport = urllib_transport
     install_auth(app, settings)
+
+    @app.exception_handler(ParentRequired)
+    async def _parent_required(request: Request, exc: ParentRequired) -> Response:
+        # Swapped fragments (fetch) can't follow a redirect into a page; tell the script to
+        # reload instead, which lands on the PIN pad wherever parent mode is needed.
+        if request.headers.get("X-Requested-With") == "fetch":
+            return Response(status_code=403, headers={"X-Reload": "1"})
+        return RedirectResponse("/settings?msg=Enter+the+parent+PIN", status_code=303)
     app.mount("/static", StaticFiles(directory=Path(__file__).parent / "static"), name="static")
     app.include_router(health.router)
     app.include_router(views.router)
     app.include_router(homework.router)
+    app.include_router(parent.router)
+    app.include_router(settings_routes.page_router)
     app.include_router(settings_routes.router)
     app.include_router(events.router)
     return app
@@ -109,6 +129,8 @@ def _sync_canvas(settings: Settings, url: str) -> None:
 
 
 def _sync_google(settings: Settings, transport) -> None:
+    if not settings.google_configured:
+        return
     conn = connect(settings.db_path)
     try:
         google.sync_all(conn, settings, transport)

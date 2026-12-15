@@ -1,3 +1,5 @@
+import re
+
 import pytest
 from fastapi.testclient import TestClient
 
@@ -72,3 +74,9 @@ def test_favicon(client):
     assert r.status_code == 200 and r.headers["content-type"] == "image/x-icon"
     assert client.get("/static/img/family_calendar.png").status_code == 200
     assert "family_calendar.png" in client.get("/week").text
+
+
+def test_css_and_js_links_carry_a_version(client):
+    page = client.get("/week").text
+    assert re.search(r"/static/app\.css\?v=\d+", page)
+    assert re.search(r"/static/app\.js\?v=\d+", page)

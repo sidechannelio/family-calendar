@@ -1,0 +1,14 @@
+{# Number pad for the parent PIN. Works by touch; a physical keyboard can type into the field too. #}
+<form id="pin-form" class="pin-pad" method="post" action="/parent/unlock" data-swap="pin" autocomplete="off">
+  <input class="pin-display" name="pin" type="password" inputmode="numeric" maxlength="8"
+         autocomplete="off" aria-label="Parent PIN" placeholder="PIN">
+  <p class="pin-error error" role="alert">{{ pin_error or '' }}</p>
+  <div class="pin-keys">
+    {% for key in ['1', '2', '3', '4', '5', '6', '7', '8', '9'] %}
+    <button type="button" class="pin-key" data-pin-key="{{ key }}">{{ key }}</button>
+    {% endfor %}
+    <button type="button" class="pin-key pin-back" data-pin-key="back" aria-label="Delete">&#9003;</button>
+    <button type="button" class="pin-key" data-pin-key="0">0</button>
+    <button type="submit" class="pin-key pin-ok" aria-label="Unlock">OK</button>
+  </div>
+</form>
