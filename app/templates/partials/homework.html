@@ -20,7 +20,10 @@
 <aside id="homework" class="homework" aria-label="Homework"{% if hw_member %} style="--c: {{ hw_member.color }}"{% endif %}>
   <div class="hw-head">
     <h2>{% if hw_member %}{{ hw_member.name }}’s homework{% else %}Homework{% endif %}</h2>
-    <button class="btn btn-small" data-open="add-homework" aria-label="Add assignment">+ Add</button>
+    <div class="hw-actions">
+      <button class="btn btn-small" data-open="completed-sheet" data-load="/homework/completed" aria-label="Completed assignments">&#10003; Done</button>
+      <button class="btn btn-small" data-open="add-homework" aria-label="Add assignment">+ Add</button>
+    </div>
   </div>
   <button class="hw-sync{% if hw.sync and hw.sync.warning %} warning{% endif %}" data-post="/homework/refresh" title="Refresh now">
     {{ hw.sync.label if hw.sync else '' }} &#8635;

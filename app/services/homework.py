@@ -23,6 +23,7 @@ class HomeworkItem:
     done: bool
     manual: bool
     url: str | None
+    done_at: datetime | None = None  # UTC, when it was checked off
 
 
 @dataclass(frozen=True)
@@ -62,17 +63,7 @@ def load_panel(
     panel = HomeworkPanel()
     upcoming: dict[date, list[HomeworkItem]] = {}
     for r in rows:
-        item = HomeworkItem(
-            id=r["id"],
-            item_key=r["item_key"],
-            title=r["title"],
-            course=short_course(r["course"]) if r["source"] == CANVAS else r["course"],
-            due_date=date.fromisoformat(r["due_date"]),
-            due_time=format_time(parse_utc_str(r["due_at"]), tz) if r["due_at"] else None,
-            done=r["done_at"] is not None,
-            manual=r["source"] == "manual",
-            url=r["url"],
-        )
+        item = _item(r, tz)
         if item.due_date < today:
             if not item.done:  # finished past work just drops off
                 panel.overdue.append(item)
@@ -82,6 +73,32 @@ def load_panel(
             upcoming.setdefault(item.due_date, []).append(item)
     panel.upcoming = sorted(upcoming.items())
     return panel
+
+
+def load_completed(conn: sqlite3.Connection, tz: tzinfo, limit: int = 100) -> list[HomeworkItem]:
+    """Checked-off items, most recently checked first, so a mistaken tap can be undone."""
+    rows = conn.execute(
+        "SELECT h.*, d.done_at FROM homework h JOIN homework_done d USING (item_key)"
+        " WHERE h.in_feed = 1 OR h.source = 'manual'"
+        " ORDER BY d.done_at DESC, h.title LIMIT ?",
+        (limit,),
+    ).fetchall()
+    return [_item(r, tz) for r in rows]
+
+
+def _item(r: sqlite3.Row, tz: tzinfo) -> HomeworkItem:
+    return HomeworkItem(
+        id=r["id"],
+        item_key=r["item_key"],
+        title=r["title"],
+        course=short_course(r["course"]) if r["source"] == CANVAS else r["course"],
+        due_date=date.fromisoformat(r["due_date"]),
+        due_time=format_time(parse_utc_str(r["due_at"]), tz) if r["due_at"] else None,
+        done=r["done_at"] is not None,
+        manual=r["source"] == "manual",
+        url=r["url"],
+        done_at=parse_utc_str(r["done_at"]) if r["done_at"] else None,
+    )
 
 
 def toggle_done(conn: sqlite3.Connection, item_id: int, now: datetime) -> bool:

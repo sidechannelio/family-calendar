@@ -1,11 +1,17 @@
 import re
-from datetime import UTC, date, datetime
+from datetime import UTC, date, datetime, timedelta
 from pathlib import Path
 from zoneinfo import ZoneInfo
 
 import time_machine
 
-from app.services.homework import add_manual, delete_manual, load_panel, toggle_done
+from app.services.homework import (
+    add_manual,
+    delete_manual,
+    load_completed,
+    load_panel,
+    toggle_done,
+)
 from app.sync import canvas
 from tests.conftest import make_settings
 
@@ -75,6 +81,32 @@ def test_canvas_items_cannot_be_deleted(db):
     assert not delete_manual(db, item.id)
 
 
+def test_completed_lists_checked_items_newest_first(db):
+    p = load(db)
+    overdue, today = p.overdue[0], p.today[0]
+    toggle_done(db, overdue.id, NOW)
+    toggle_done(db, today.id, NOW + timedelta(minutes=5))
+    done = load_completed(db, NY)
+    assert [i.id for i in done] == [today.id, overdue.id]
+    assert done[0].done_at == NOW + timedelta(minutes=5)
+
+
+def test_unchecking_from_completed_restores_overdue_item(db):
+    item = load(db).overdue[0]
+    toggle_done(db, item.id, NOW)
+    assert load(db).overdue == []
+    toggle_done(db, item.id, NOW)
+    assert load_completed(db, NY) == []
+    assert [i.id for i in load(db).overdue] == [item.id]
+
+
+def test_completed_survives_feed_refresh(db):
+    item = load(db).today[0]
+    toggle_done(db, item.id, NOW)
+    load(db)  # syncs the feed again
+    assert [i.id for i in load_completed(db, NY)] == [item.id]
+
+
 # ---------- routes ----------
 
 def test_week_page_shows_homework_panel(client):
@@ -90,6 +122,23 @@ def test_add_toggle_delete_through_routes(client):
     assert 'aria-pressed="true"' in r.text
     r = client.post(f"/homework/{item_id}/delete")
     assert "Poster" not in r.text
+
+
+@time_machine.travel(NOW, tick=False)
+def test_completed_routes(client):
+    r = client.post("/homework", data={"title": "Poster", "due_date": "2026-12-10"})
+    item_id = re.search(r'data-post="/homework/(\d+)/toggle"', r.text)[1]
+    client.post(f"/homework/{item_id}/toggle")
+
+    r = client.get("/homework/completed")
+    assert 'id="completed"' in r.text and "Poster" in r.text
+    assert "checked Mon Dec 14, 12:00 PM" in r.text
+
+    # Un-checking from the sheet returns both fragments: sheet without it, panel with it.
+    r = client.post(f"/homework/{item_id}/toggle?view=completed")
+    sheet, panel = r.text.split('<aside id="homework"')
+    assert "Poster" not in sheet and "Nothing checked off yet" in sheet
+    assert "Poster" in panel
 
 
 def test_blank_title_rejected(client):

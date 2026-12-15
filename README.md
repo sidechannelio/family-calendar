@@ -109,6 +109,10 @@ The Canvas calendar feed is fetched at startup and every `CANVAS_REFRESH_MINUTES
 Manual assignments: tap **+ Add** in the panel. They can be checked off and removed (×).
 Canvas items can only be checked off.
 
+Completed assignments: tap **✓ Done** in the panel to see everything checked off, newest
+first, with when it was checked. Tapping an item there un-checks it and puts it back on the
+list (including past-due items, which return as overdue).
+
 ## Access and privacy
 
 This holds a child's schedule. Plan:

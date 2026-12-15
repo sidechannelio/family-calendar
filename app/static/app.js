@@ -23,21 +23,26 @@
   tick();
   setInterval(tick, 15 * 1000);
 
-  // POST and swap the returned fragment in place of the element with the same id.
-  function postAndSwap(url, body) {
-    return fetch(url, { method: "POST", body: body }).then(function (resp) {
+  // Request a fragment and swap each top-level element in it for the element with the same id.
+  function swap(url, init) {
+    return fetch(url, init).then(function (resp) {
       if (!resp.ok) throw new Error("HTTP " + resp.status);
       return resp.text();
     }).then(function (html) {
       var tpl = document.createElement("template");
       tpl.innerHTML = html.trim();
-      var fresh = tpl.content.firstElementChild;
-      var old = fresh && document.getElementById(fresh.id);
-      if (!old) return;
-      var scroll = old.scrollTop; // keep the list where the finger was
-      old.replaceWith(fresh);
-      fresh.scrollTop = scroll;
+      Array.prototype.slice.call(tpl.content.children).forEach(function (fresh) {
+        var old = fresh.id && document.getElementById(fresh.id);
+        if (!old) return;
+        var scroll = old.scrollTop; // keep the list where the finger was
+        old.replaceWith(fresh);
+        fresh.scrollTop = scroll;
+      });
     });
+  }
+
+  function postAndSwap(url, body) {
+    return swap(url, { method: "POST", body: body });
   }
 
   document.addEventListener("click", function (e) {
@@ -46,8 +51,11 @@
     if (el.dataset.open) {
       var dlg = document.getElementById(el.dataset.open);
       var form = dlg.querySelector("form");
-      form.reset();
-      form.classList.remove("failed");
+      if (form) {
+        form.reset();
+        form.classList.remove("failed");
+      }
+      if (el.dataset.load) swap(el.dataset.load);
       dlg.showModal();
       return;
     }

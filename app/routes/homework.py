@@ -52,15 +52,33 @@ def panel(
     return render_panel(request, db, settings)
 
 
+@router.get("/completed", response_class=HTMLResponse)
+def completed(
+    request: Request,
+    db: sqlite3.Connection = Depends(get_db),
+    settings: Settings = Depends(get_settings),
+) -> HTMLResponse:
+    return templates.TemplateResponse(request, "partials/completed.html", {
+        "completed": hw.load_completed(db, settings.tz), "tz": settings.tz,
+    })
+
+
 @router.post("/{item_id}/toggle", response_class=HTMLResponse)
 def toggle(
     item_id: int,
     request: Request,
+    view: str = "",
     db: sqlite3.Connection = Depends(get_db),
     settings: Settings = Depends(get_settings),
 ) -> HTMLResponse:
     if not hw.toggle_done(db, item_id, datetime.now(UTC)):
         raise HTTPException(404)
+    if view == "completed":
+        # Un-checking from the Completed sheet: refresh both the sheet and the panel.
+        return templates.TemplateResponse(request, "partials/completed_and_panel.html", {
+            "completed": hw.load_completed(db, settings.tz), "tz": settings.tz,
+            **panel_context(db, settings),
+        })
     return render_panel(request, db, settings)
 
 

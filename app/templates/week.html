@@ -69,4 +69,12 @@
     </div>
   </form>
 </dialog>
+
+<dialog id="completed-sheet" class="sheet sheet-tall" aria-labelledby="completed-title"{% if hw_member %} style="--c: {{ hw_member.color }}"{% endif %}>
+  <div class="sheet-head">
+    <h2 id="completed-title">Completed assignments</h2>
+    <button type="button" class="btn" data-close>Close</button>
+  </div>
+  <div id="completed" class="completed"></div>
+</dialog>
 {% endblock %}

@@ -20,6 +20,10 @@
   overrides change the UID (see README). Falls back to the UID if a URL has no id.
 - Homework panel order: due today, overdue (last 7 days), then the next 7 days by day.
 - Plain JS (`app/static/app.js`) swaps panel fragments; htmx not needed so far.
+- Completed assignments sheet (✓ Done) is the way to undo a mistaken check, since checked
+  past-due items otherwise drop off the panel.
+- Google: one OAuth sign-in (Parent A's account), which has edit access to all family calendars,
+  including the shared "Family" calendar owned by Parent B's account.
 
 ## Open items
 

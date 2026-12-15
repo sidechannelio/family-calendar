@@ -279,5 +279,15 @@ body {
   border-radius: 12px;
 }
 .sheet input:focus { outline: 3px solid var(--accent); border-color: var(--accent); }
+.hw-actions { display: flex; gap: 6px; }
+
+.sheet-tall { width: 760px; height: 85vh; padding-bottom: 0; }
+.sheet-tall[open] { display: flex; flex-direction: column; }
+.sheet-head { display: flex; align-items: center; justify-content: space-between; gap: 16px; }
+.sheet-head h2 { margin: 0; }
+.sheet-tall { --c: #6B7280; }
+.completed { overflow-y: auto; min-height: 0; flex: 1; padding: 12px 0 24px; }
+.completed-hint { color: var(--muted); font-size: 0.9rem; margin: 0 0 12px; }
+
 .sheet-actions { display: flex; justify-content: flex-end; gap: 12px; margin-top: 8px; }
 .sheet .btn { font: inherit; font-weight: 650; cursor: pointer; }
