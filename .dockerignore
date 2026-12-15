@@ -8,3 +8,4 @@ kiosk
 .pytest_cache
 .ruff_cache
 *.db*
+site
