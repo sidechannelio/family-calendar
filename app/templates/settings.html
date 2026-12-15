@@ -1,0 +1,73 @@
+{% extends "base.html" %}
+{% block title %}Settings{% endblock %}
+{% block body %}
+<header class="topbar">
+  <a class="btn" href="/week">&#8249; Calendar</a>
+  <h1 class="page-title">Settings</h1>
+</header>
+
+<main class="settings">
+  {% if message %}<p class="notice">{{ message }}</p>{% endif %}
+
+  <section class="card">
+    <h2>Google Calendar</h2>
+    {% if not configured %}
+      <p>Add <code>GOOGLE_CLIENT_ID</code> and <code>GOOGLE_CLIENT_SECRET</code> to <code>.env</code> and restart to connect Google Calendar.</p>
+    {% elif not account %}
+      <p>Connect the Google account that can see the family's calendars. You only do this once.</p>
+      <a class="btn active" href="/auth/google/start">Connect Google account</a>
+    {% else %}
+      <div class="account-row">
+        <p>Connected as <strong>{{ account.email or 'Google account' }}</strong></p>
+        <div class="row-actions">
+          <form method="post" action="/settings/google/sync"><button class="btn">Sync now</button></form>
+          <form method="post" action="/auth/google/disconnect" onsubmit="return confirm('Disconnect Google? Google events will disappear from the screen until you reconnect.')">
+            <button class="btn">Disconnect</button>
+          </form>
+        </div>
+      </div>
+      {% if account.last_error %}
+        <p class="error">{{ account.last_error }}. <a href="/auth/google/start">Reconnect</a></p>
+      {% endif %}
+
+      <form method="post" action="/settings/calendars" class="calendars">
+        <table>
+          <thead><tr><th>Show</th><th>Calendar</th><th>Person</th><th>Status</th></tr></thead>
+          <tbody>
+          {% for cal in calendars %}
+            <tr>
+              <td>
+                <input type="hidden" name="calendar" value="{{ cal.id }}">
+                <input type="checkbox" name="show" value="{{ cal.id }}" aria-label="Show {{ cal.summary }}"{% if cal.selected %} checked{% endif %}>
+              </td>
+              <td>
+                <span class="swatch" style="--c: {{ cal.google_color or '#999' }}"></span>
+                {{ cal.summary }}
+                {% if cal.access_role in ('reader', 'freeBusyReader') %}<span class="tag">read-only</span>{% endif %}
+              </td>
+              <td>
+                <select name="member:{{ cal.id }}" aria-label="Person for {{ cal.summary }}">
+                  <option value="">Family (everyone)</option>
+                  {% for m in members %}
+                  <option value="{{ m.id }}"{% if cal.member_id == m.id %} selected{% endif %}>{{ m.name }}</option>
+                  {% endfor %}
+                </select>
+              </td>
+              <td class="status">
+                {% if cal.last_error %}<span class="error">Error: {{ cal.last_error }}</span>
+                {% elif cal.selected and synced_ago.get(cal.id) %}Synced {{ synced_ago[cal.id] }}
+                {% elif cal.selected %}Not synced yet{% endif %}
+              </td>
+            </tr>
+          {% else %}
+            <tr><td colspan="4">No calendars found on this account.</td></tr>
+          {% endfor %}
+          </tbody>
+        </table>
+        <button class="btn active">Save</button>
+      </form>
+      <p class="hint">Events take the color of the person they're assigned to. Person colors are set in <code>FAMILY_MEMBERS</code> in <code>.env</code>.</p>
+    {% endif %}
+  </section>
+</main>
+{% endblock %}

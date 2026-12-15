@@ -15,12 +15,14 @@
   <div class="views" role="group" aria-label="View">
     <a class="btn active" href="/week">Week</a>
     <span class="btn disabled" title="Coming soon">Month</span>
+    <a class="btn btn-icon btn-gear" href="/settings" aria-label="Settings">&#9881;</a>
   </div>
 </header>
 
 <ul class="legend">
   {% for m in members %}<li style="--c: {{ m.color }}">{{ m.name }}</li>{% endfor %}
   <li style="--c: #6B7280">Family</li>
+  {% if google_status %}<li class="sync-warning"><a href="/settings">{{ google_status }}</a></li>{% endif %}
 </ul>
 
 <main class="week">

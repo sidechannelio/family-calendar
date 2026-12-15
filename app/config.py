@@ -64,7 +64,15 @@ class Settings(BaseSettings):
     homework_member: str = ""  # whose homework it is; their color tints the panel
     homework_overdue_days: int = Field(7, ge=0)
     homework_upcoming_days: int = Field(7, ge=1)
+    google_client_id: str = ""
+    google_client_secret: SecretStr = SecretStr("")
+    google_redirect_uri: str = "http://localhost:8765/auth/google/callback"
+    google_refresh_minutes: int = Field(5, ge=1)
     log_level: str = "info"
+
+    @property
+    def google_configured(self) -> bool:
+        return bool(self.google_client_id and self.google_client_secret.get_secret_value())
 
     @field_validator("app_timezone")
     @classmethod

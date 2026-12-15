@@ -33,7 +33,9 @@ uv run ruff check .
 Time zone, all-day and DST handling live in `app/services/` and are covered in
 `tests/test_timeutil.py` and `tests/test_calendar.py`. Feed refreshes are covered in
 `tests/test_canvas.py` against `tests/fixtures/canvas_feed.ics`, a sanitized copy of the
-real feed's structure (no real names or assignments).
+real feed's structure (no real names or assignments). Google sync is covered in
+`tests/test_google.py` against an in-memory fake of Google's API (`tests/fake_google.py`),
+and recurrence rules in `tests/test_recurrence.py`.
 
 ## Configuration (`.env`)
 
@@ -49,6 +51,9 @@ real feed's structure (no real names or assignments).
 | `HOMEWORK_MEMBER` | empty | Whose homework it is (a `FAMILY_MEMBERS` name); tints the panel |
 | `HOMEWORK_OVERDUE_DAYS` | `7` | Unchecked items due within this many past days show as overdue |
 | `HOMEWORK_UPCOMING_DAYS` | `7` | How far ahead the panel looks |
+| `GOOGLE_CLIENT_ID` / `GOOGLE_CLIENT_SECRET` | empty | Web OAuth client. Secret. Empty disables Google sync |
+| `GOOGLE_REDIRECT_URI` | `http://localhost:8765/auth/google/callback` | Must match the client's authorized redirect URI |
+| `GOOGLE_REFRESH_MINUTES` | `5` | Incremental sync interval |
 | `LOG_LEVEL` | `info` | |
 
 `.env` and `data/` are git-ignored. Secrets are never logged (`SecretStr`).
@@ -73,10 +78,14 @@ app/
   db.py            SQLite connection + plain-SQL migration runner (app/migrations/)
   auth.py          single place where access control plugs in
   sample.py        generated sample events
-  routes/          health.py (/healthz), views.py (/week), homework.py (panel actions)
+  google/          http.py (JSON transport), auth.py (OAuth, token refresh, API session)
+  routes/          health.py (/healthz), views.py (/week), homework.py (panel actions),
+                   settings.py (/settings, Google sign-in)
   services/        timeutil.py (TZ/DST helpers), calendar.py (day layout),
-                   homework.py (panel grouping, check-offs, sync freshness)
-  sync/            canvas.py (feed parse + apply), scheduler.py (periodic jobs)
+                   homework.py (panel grouping, check-offs, sync freshness),
+                   recurrence.py (RRULE expansion)
+  sync/            canvas.py (feed parse + apply), google.py (calendar sync),
+                   scheduler.py (periodic jobs)
   templates/, static/
 tests/
 ```
@@ -112,6 +121,31 @@ Canvas items can only be checked off.
 Completed assignments: tap **✓ Done** in the panel to see everything checked off, newest
 first, with when it was checked. Tapping an item there un-checks it and puts it back on the
 list (including past-due items, which return as overdue).
+
+## Google Calendar
+
+Connect once from **Settings** (gear icon, or http://localhost:8765/settings):
+**Connect Google account** → Google consent → back to Settings. Then tick the calendars to
+show, pick the person each belongs to (or "Family"), and **Save**.
+
+- One Google account is connected; it needs access to every calendar you want (shared
+  calendars from other accounts are fine).
+- On the server, sign in through an SSH tunnel so the `localhost` redirect works and nothing
+  is exposed: `ssh -L 8765:localhost:8765 homeserver`, then open http://localhost:8765/settings.
+- Sync runs at startup and every `GOOGLE_REFRESH_MINUTES` (`app/sync/google.py`):
+  - Raw events are fetched with `singleEvents=false` and an incremental `syncToken`; a 410
+    from Google triggers a full re-sync. Calendars that reject every token (Google's public
+    holiday calendars do) switch to full syncs automatically.
+  - Recurring events are expanded locally (`app/services/recurrence.py`) in the event's own
+    time zone, so wall-clock times hold across DST. Moved/edited/cancelled occurrences
+    (Google "exceptions") replace or remove the matching occurrence.
+  - Expanded occurrences are written to `events` for 90 days back to 400 days ahead.
+  - All-day events stay plain dates (end exclusive), never converted through UTC.
+- If Google is unreachable the last synced events stay up, the calendar row shows the error,
+  and the main screen shows "Google Calendar updated N min ago". A revoked grant shows
+  "Google sign-in needs attention".
+- The refresh token lives only in the database (data volume). OAuth codes are redacted from
+  the access log. **Disconnect** revokes the grant at Google and deletes synced data.
 
 ## Access and privacy
 
