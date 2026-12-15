@@ -68,6 +68,7 @@ class Settings(BaseSettings):
     google_client_secret: SecretStr = SecretStr("")
     google_redirect_uri: str = "http://localhost:8765/auth/google/callback"
     google_refresh_minutes: int = Field(5, ge=1)
+    ics_refresh_minutes: int = Field(30, ge=5)
     log_level: str = "info"
 
     @property

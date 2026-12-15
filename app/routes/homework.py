@@ -13,6 +13,7 @@ from fastapi.responses import HTMLResponse
 
 from app.config import Settings
 from app.deps import get_db, get_settings, templates
+from app.routes.common import homework_badge, page_context
 from app.services import homework as hw
 from app.services.calendar import load_members
 from app.services.timeutil import local_today
@@ -38,9 +39,23 @@ def panel_context(db: sqlite3.Connection, settings: Settings) -> dict:
 
 
 def render_panel(request: Request, db: sqlite3.Connection, settings: Settings) -> HTMLResponse:
-    return templates.TemplateResponse(
-        request, "partials/homework.html", panel_context(db, settings)
-    )
+    return templates.TemplateResponse(request, "partials/homework_response.html", {
+        **panel_context(db, settings),
+        "hw_badge": homework_badge(db, settings, local_today(settings.tz)),
+        "active": "homework",
+    })
+
+
+@router.get("", response_class=HTMLResponse)
+def page(
+    request: Request,
+    db: sqlite3.Connection = Depends(get_db),
+    settings: Settings = Depends(get_settings),
+) -> HTMLResponse:
+    return templates.TemplateResponse(request, "homework.html", {
+        **page_context(db, settings, "homework"),
+        **panel_context(db, settings),
+    })
 
 
 @router.get("/panel", response_class=HTMLResponse)
@@ -78,6 +93,7 @@ def toggle(
         return templates.TemplateResponse(request, "partials/completed_and_panel.html", {
             "completed": hw.load_completed(db, settings.tz), "tz": settings.tz,
             **panel_context(db, settings),
+            "hw_badge": homework_badge(db, settings, local_today(settings.tz)),
         })
     return render_panel(request, db, settings)
 

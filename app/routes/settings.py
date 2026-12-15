@@ -1,4 +1,4 @@
-"""Settings page and Google sign-in."""
+"""Settings page: Google sign-in and calendars, and calendars added from .ics links/files."""
 
 from __future__ import annotations
 
@@ -8,7 +8,7 @@ import sqlite3
 from datetime import UTC, datetime, timedelta
 from urllib.parse import quote
 
-from fastapi import APIRouter, Depends, Request
+from fastapi import APIRouter, Depends, Form, HTTPException, Request, UploadFile
 from fastapi.responses import HTMLResponse, RedirectResponse
 
 from app.config import Settings
@@ -18,7 +18,7 @@ from app.google.http import Transport
 from app.services.calendar import load_members
 from app.services.homework import ago
 from app.services.timeutil import parse_utc_str
-from app.sync import google
+from app.sync import google, ics
 
 log = logging.getLogger(__name__)
 router = APIRouter()
@@ -46,9 +46,75 @@ def settings_page(
         "members": load_members(db),
         "synced_ago": {c["id"]: ago(now - parse_utc_str(c["last_synced_at"]))
                        for c in calendars if c["last_synced_at"]},
+        "ics_calendars": [
+            {**dict(c), "source": ics.describe_source(c["url"]),
+             "updated": ago(now - parse_utc_str(c["last_success_at"]))
+             if c["last_success_at"] else None}
+            for c in db.execute("SELECT * FROM ics_calendars ORDER BY name")
+        ],
         "message": request.query_params.get("msg"),
         "timezone": settings.app_timezone,
     })
+
+
+def _member_or_none(db: sqlite3.Connection, raw: str) -> int | None:
+    ids = {m.id for m in load_members(db)}
+    return int(raw) if raw.isdigit() and int(raw) in ids else None
+
+
+@router.post("/settings/ics")
+async def add_ics(
+    name: str = Form(""),
+    member: str = Form(""),
+    url: str = Form(""),
+    file: UploadFile | None = None,
+    db: sqlite3.Connection = Depends(get_db),
+    settings: Settings = Depends(get_settings),
+) -> RedirectResponse:
+    content = await file.read(ics.MAX_BYTES + 1) if file and file.filename else None
+    try:
+        await asyncio.to_thread(
+            ics.add, db, name, _member_or_none(db, member), settings.tz,
+            url=url.strip() or None, content=content or None,
+        )
+    except ics.IcsError as e:
+        return _back(f"Couldn't add the calendar: {e}")
+    return _back(f"Added “{' '.join(name.split())}”")
+
+
+@router.post("/settings/ics/{cal_id}")
+def update_ics(
+    cal_id: int,
+    name: str = Form(""),
+    member: str = Form(""),
+    db: sqlite3.Connection = Depends(get_db),
+) -> RedirectResponse:
+    _require_ics(db, cal_id)
+    ics.update(db, cal_id, name, _member_or_none(db, member))
+    return _back("Saved")
+
+
+@router.post("/settings/ics/{cal_id}/refresh")
+async def refresh_ics(
+    cal_id: int,
+    db: sqlite3.Connection = Depends(get_db),
+    settings: Settings = Depends(get_settings),
+) -> RedirectResponse:
+    _require_ics(db, cal_id)
+    ok = await asyncio.to_thread(ics.refresh, db, cal_id, settings.tz)
+    return _back("Updated" if ok else "Couldn't update that calendar (see below)")
+
+
+@router.post("/settings/ics/{cal_id}/delete")
+def delete_ics(cal_id: int, db: sqlite3.Connection = Depends(get_db)) -> RedirectResponse:
+    _require_ics(db, cal_id)
+    ics.remove(db, cal_id)
+    return _back("Calendar removed")
+
+
+def _require_ics(db: sqlite3.Connection, cal_id: int) -> None:
+    if db.execute("SELECT 1 FROM ics_calendars WHERE id = ?", (cal_id,)).fetchone() is None:
+        raise HTTPException(404)
 
 
 @router.post("/settings/calendars")
@@ -125,6 +191,19 @@ def google_disconnect(
 ) -> RedirectResponse:
     auth.disconnect(db, transport)
     return _back("Disconnected from Google")
+
+
+def sync_warnings(db: sqlite3.Connection, settings: Settings, now: datetime) -> list[str]:
+    """Short warnings for the main screen when calendar data may be stale."""
+    warnings = [w for w in (google_status(db, settings, now),) if w]
+    stale_after = timedelta(minutes=settings.ics_refresh_minutes * 3 + 5)
+    for cal in db.execute("SELECT name, last_success_at, last_error FROM ics_calendars"
+                          " WHERE url IS NOT NULL"):
+        ok_at = cal["last_success_at"] and parse_utc_str(cal["last_success_at"])
+        if cal["last_error"] and (not ok_at or now - ok_at > stale_after):
+            when = f"updated {ago(now - ok_at)}" if ok_at else "not updated"
+            warnings.append(f"{cal['name']} {when}")
+    return warnings
 
 
 def google_status(db: sqlite3.Connection, settings: Settings, now: datetime) -> str | None:

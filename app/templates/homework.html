@@ -1,0 +1,34 @@
+{% extends "base.html" %}
+{% block title %}Homework{% endblock %}
+{% block body %}
+<main class="homework-main">
+  {% include "partials/homework.html" %}
+</main>
+
+<dialog id="add-homework" class="sheet">
+  <form method="post" action="/homework" data-swap="homework">
+    <h2>Add assignment</h2>
+    <label>What
+      <input name="title" required maxlength="200" autocomplete="off" placeholder="Science poster">
+    </label>
+    <label>Class <span class="optional">(optional)</span>
+      <input name="course" maxlength="100" autocomplete="off" placeholder="Biology">
+    </label>
+    <label>Due
+      <input name="due_date" type="date" required value="{{ (today + timedelta(days=1)).isoformat() }}">
+    </label>
+    <div class="sheet-actions">
+      <button type="button" class="btn" data-close>Cancel</button>
+      <button type="submit" class="btn active">Add</button>
+    </div>
+  </form>
+</dialog>
+
+<dialog id="completed-sheet" class="sheet sheet-tall" aria-labelledby="completed-title"{% if hw_member %} style="--c: {{ hw_member.color }}"{% endif %}>
+  <div class="sheet-head">
+    <h2 id="completed-title">Completed assignments</h2>
+    <button type="button" class="btn" data-close>Close</button>
+  </div>
+  <div id="completed" class="completed"></div>
+</dialog>
+{% endblock %}

@@ -44,6 +44,31 @@ body {
 .now-date { color: var(--muted); font-size: 1.05rem; margin-top: 4px; }
 
 .weeknav { display: flex; align-items: center; gap: 10px; flex: 1; }
+.page-controls { display: flex; align-items: center; gap: 24px; flex: 1; min-width: 0; }
+
+/* Page tabs: big enough to hit from a step away. */
+.tabs { display: flex; gap: 6px; background: var(--line); padding: 5px; border-radius: 16px; }
+.tab {
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+  min-height: 58px;
+  padding: 0 22px;
+  border-radius: 12px;
+  color: var(--text);
+  font-weight: 650;
+  font-size: 1.1rem;
+  text-decoration: none;
+}
+.tab.active { background: var(--surface); }
+.badge {
+  background: var(--accent);
+  color: #fff;
+  border-radius: 999px;
+  padding: 2px 10px;
+  font-size: 0.85rem;
+}
+.badge.warn { background: #C0392B; }
 .weeknav h1 { font-size: 1.6rem; margin: 0 0 0 16px; font-weight: 650; }
 
 .views { display: flex; gap: 8px; }
@@ -94,7 +119,7 @@ body {
 
 .week {
   display: grid;
-  grid-template-columns: repeat(7, minmax(0, 1fr)) 380px;
+  grid-template-columns: repeat(7, minmax(0, 1fr));
   gap: 10px;
   padding: 0 24px 20px;
   min-height: 0;
@@ -162,48 +187,67 @@ body {
 .event .title { font-size: 1rem; font-weight: 650; }
 .event .loc { font-size: 0.8rem; color: var(--muted); }
 
-/* ---------- Homework panel ---------- */
+/* ---------- Homework page ---------- */
 
+.homework-main { grid-row: 2 / 4; display: flex; min-height: 0; padding: 0 24px 20px; }
 .homework {
   --c: #6B7280;
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
   background: var(--surface);
   border: 2px solid var(--line);
-  border-top: 8px solid var(--c);
+  border-top: 10px solid var(--c);
   border-radius: var(--radius);
-  padding: 10px 12px;
-  overflow-y: auto;
-  min-height: 0;
+  padding: 14px 20px 0;
 }
-.hw-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
-.homework h2 { font-size: 1.25rem; margin: 0; }
+.hw-head { display: flex; align-items: center; gap: 20px; }
+.homework h1 { font-size: 1.7rem; margin: 0; }
+.hw-actions { display: flex; gap: 10px; margin-left: auto; }
+.homework .btn, .sheet-head .btn { font: inherit; font-weight: 600; }
 .btn-small { min-height: 52px; min-width: 52px; padding: 0 16px; font-size: 1rem; white-space: nowrap; }
 
 .hw-sync {
-  display: block;
-  width: 100%;
-  margin: 6px 0 4px;
-  padding: 6px 0;
+  min-height: 52px;
+  padding: 0 12px;
   border: 0;
+  border-radius: 10px;
   background: none;
   color: var(--muted);
   font: inherit;
-  font-size: 0.8rem;
-  text-align: left;
+  font-size: 0.9rem;
 }
 .hw-sync.warning { color: #A15C00; font-weight: 650; }
 
+.hw-columns {
+  flex: 1;
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 24px;
+  min-height: 0;
+  margin-top: 8px;
+}
+.hw-section { overflow-y: auto; min-height: 0; padding-bottom: 20px; }
+
 .hw-group {
-  font-size: 0.95rem;
+  position: sticky;
+  top: 0;
+  background: var(--surface);
+  padding: 6px 0;
+  z-index: 1;
+  font-size: 1.1rem;
   text-transform: uppercase;
   letter-spacing: 0.03em;
   color: var(--muted);
   margin: 14px 0 6px;
 }
 .hw-group.overdue { color: #C0392B; }
+.hw-day { font-size: 1rem; margin: 14px 0 6px; }
 .hw-date { text-transform: none; letter-spacing: 0; font-weight: 500; }
 .hw-none { color: var(--muted); font-size: 0.9rem; margin: 0; }
 
-.hw-list { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 6px; }
+.hw-list { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 8px; }
 .hw-item { display: flex; align-items: stretch; gap: 4px; }
 
 .hw-row {
@@ -239,8 +283,8 @@ body {
 .done .hw-title { text-decoration: line-through; color: var(--muted); }
 
 .hw-text { display: flex; flex-direction: column; min-width: 0; line-height: 1.25; }
-.hw-title { font-size: 0.95rem; font-weight: 650; overflow-wrap: anywhere; }
-.hw-meta { font-size: 0.78rem; color: var(--muted); }
+.hw-title { font-size: 1.1rem; font-weight: 650; overflow-wrap: anywhere; }
+.hw-meta { font-size: 0.85rem; color: var(--muted); }
 
 .hw-delete {
   flex: none;
@@ -279,7 +323,6 @@ body {
   border-radius: 12px;
 }
 .sheet input:focus { outline: 3px solid var(--accent); border-color: var(--accent); }
-.hw-actions { display: flex; gap: 6px; }
 
 .sheet-tall { width: 760px; height: 85vh; padding-bottom: 0; }
 .sheet-tall[open] { display: flex; flex-direction: column; }
@@ -331,3 +374,23 @@ body {
 .calendars .status { font-size: 0.85rem; color: var(--muted); max-width: 260px; }
 .swatch { display: inline-block; width: 16px; height: 16px; border-radius: 4px; background: var(--c); vertical-align: -2px; margin-right: 6px; }
 .tag { font-size: 0.75rem; border: 1px solid var(--line); border-radius: 6px; padding: 1px 6px; color: var(--muted); margin-left: 6px; }
+.settings .card + .card { margin-top: 20px; }
+.inline-form { display: flex; gap: 10px; align-items: center; }
+.inline-form input, .add-ics input:not([type=file]), .add-ics select {
+  font: inherit;
+  min-height: 52px;
+  padding: 0 12px;
+  border-radius: 10px;
+  border: 2px solid var(--line);
+  background: var(--surface);
+  color: var(--text);
+}
+.inline-form input { width: 260px; }
+.calendars .row-actions { display: flex; gap: 8px; justify-content: flex-end; }
+.add-ics { border-top: 2px solid var(--line); margin-top: 8px; padding-top: 8px; max-width: 760px; }
+.add-ics h3 { margin: 8px 0 12px; }
+.add-ics label { display: block; font-weight: 650; margin-bottom: 12px; }
+.add-ics label input, .add-ics label select { display: block; width: 100%; margin-top: 6px; }
+.add-ics .field-row { display: grid; grid-template-columns: 2fr 1fr; gap: 16px; }
+.add-ics .or { color: var(--muted); margin: 0 0 12px; }
+table.calendars { width: 100%; border-collapse: collapse; margin: 12px 0 20px; }

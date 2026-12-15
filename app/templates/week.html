@@ -1,11 +1,6 @@
 {% extends "base.html" %}
 {% block title %}Week of {{ range_label }}{% endblock %}
-{% block body %}
-<header class="topbar">
-  <div class="now">
-    <div class="clock" id="clock">{{ now_label }}</div>
-    <div class="now-date">{{ today.strftime('%A, %B') }} {{ today.day }}</div>
-  </div>
+{% block page_controls %}
   <nav class="weeknav" aria-label="Week navigation">
     <a class="btn btn-icon" href="/week?start={{ prev_start }}" aria-label="Previous week">&#8249;</a>
     <a class="btn{% if is_current_week %} active{% endif %}" href="/week">Today</a>
@@ -15,14 +10,14 @@
   <div class="views" role="group" aria-label="View">
     <a class="btn active" href="/week">Week</a>
     <span class="btn disabled" title="Coming soon">Month</span>
-    <a class="btn btn-icon btn-gear" href="/settings" aria-label="Settings">&#9881;</a>
   </div>
-</header>
+{% endblock %}
+{% block body %}
 
 <ul class="legend">
   {% for m in members %}<li style="--c: {{ m.color }}">{{ m.name }}</li>{% endfor %}
   <li style="--c: #6B7280">Family</li>
-  {% if google_status %}<li class="sync-warning"><a href="/settings">{{ google_status }}</a></li>{% endif %}
+  {% for warning in sync_warnings %}<li class="sync-warning"><a href="/settings">{{ warning }}</a></li>{% endfor %}
 </ul>
 
 <main class="week">
@@ -49,34 +44,5 @@
     </div>
   </section>
   {% endfor %}
-
-  {% include "partials/homework.html" %}
 </main>
-
-<dialog id="add-homework" class="sheet">
-  <form method="post" action="/homework" data-swap="homework">
-    <h2>Add assignment</h2>
-    <label>What
-      <input name="title" required maxlength="200" autocomplete="off" placeholder="Science poster">
-    </label>
-    <label>Class <span class="optional">(optional)</span>
-      <input name="course" maxlength="100" autocomplete="off" placeholder="Biology">
-    </label>
-    <label>Due
-      <input name="due_date" type="date" required value="{{ (today + timedelta(days=1)).isoformat() }}">
-    </label>
-    <div class="sheet-actions">
-      <button type="button" class="btn" data-close>Cancel</button>
-      <button type="submit" class="btn active">Add</button>
-    </div>
-  </form>
-</dialog>
-
-<dialog id="completed-sheet" class="sheet sheet-tall" aria-labelledby="completed-title"{% if hw_member %} style="--c: {{ hw_member.color }}"{% endif %}>
-  <div class="sheet-head">
-    <h2 id="completed-title">Completed assignments</h2>
-    <button type="button" class="btn" data-close>Close</button>
-  </div>
-  <div id="completed" class="completed"></div>
-</dialog>
 {% endblock %}

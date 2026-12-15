@@ -35,7 +35,7 @@ Time zone, all-day and DST handling live in `app/services/` and are covered in
 `tests/test_canvas.py` against `tests/fixtures/canvas_feed.ics`, a sanitized copy of the
 real feed's structure (no real names or assignments). Google sync is covered in
 `tests/test_google.py` against an in-memory fake of Google's API (`tests/fake_google.py`),
-and recurrence rules in `tests/test_recurrence.py`.
+recurrence rules in `tests/test_recurrence.py`, and .ics calendars in `tests/test_ics.py`.
 
 ## Configuration (`.env`)
 
@@ -54,6 +54,7 @@ and recurrence rules in `tests/test_recurrence.py`.
 | `GOOGLE_CLIENT_ID` / `GOOGLE_CLIENT_SECRET` | empty | Web OAuth client. Secret. Empty disables Google sync |
 | `GOOGLE_REDIRECT_URI` | `http://localhost:8765/auth/google/callback` | Must match the client's authorized redirect URI |
 | `GOOGLE_REFRESH_MINUTES` | `5` | Incremental sync interval |
+| `ICS_REFRESH_MINUTES` | `30` | How often calendars added from .ics links are re-downloaded |
 | `LOG_LEVEL` | `info` | |
 
 `.env` and `data/` are git-ignored. Secrets are never logged (`SecretStr`).
@@ -79,12 +80,12 @@ app/
   auth.py          single place where access control plugs in
   sample.py        generated sample events
   google/          http.py (JSON transport), auth.py (OAuth, token refresh, API session)
-  routes/          health.py (/healthz), views.py (/week), homework.py (panel actions),
-                   settings.py (/settings, Google sign-in)
+  routes/          health.py (/healthz), views.py (/week), homework.py (/homework + actions),
+                   settings.py (/settings, Google sign-in, .ics calendars), common.py (top bar)
   services/        timeutil.py (TZ/DST helpers), calendar.py (day layout),
                    homework.py (panel grouping, check-offs, sync freshness),
                    recurrence.py (RRULE expansion)
-  sync/            canvas.py (feed parse + apply), google.py (calendar sync),
+  sync/            canvas.py (feed parse + apply), google.py (calendar sync), ics.py (.ics calendars),
                    scheduler.py (periodic jobs)
   templates/, static/
 tests/
@@ -95,6 +96,13 @@ Data conventions:
 - Timed events are stored in UTC (`YYYY-MM-DDTHH:MM:SSZ`), shown in `APP_TIMEZONE`.
 - All-day events are stored as local dates with an exclusive end date (Google/iCal style).
 - Timed events that cross midnight show in the all-day row with "from"/"until" hints.
+
+## Pages
+
+- **Calendar** (`/week`): the family week, full width, color-coded by person.
+- **Homework** (`/homework`): overdue, due today, and the coming week in three columns.
+  The Homework tab shows "N due" (red when something is overdue) from either page.
+- **Settings** (⚙): Google Calendar and other calendars.
 
 ## Homework (Canvas)
 
@@ -115,10 +123,10 @@ The Canvas calendar feed is fetched at startup and every `CANVAS_REFRESH_MINUTES
   on this screen.
 - The feed URL is never logged or stored outside `.env`; errors are redacted.
 
-Manual assignments: tap **+ Add** in the panel. They can be checked off and removed (×).
+Manual assignments: tap **+ Add** on the Homework page. They can be checked off and removed (×).
 Canvas items can only be checked off.
 
-Completed assignments: tap **✓ Done** in the panel to see everything checked off, newest
+Completed assignments: tap **✓ Completed** on the Homework page to see everything checked off, newest
 first, with when it was checked. Tapping an item there un-checks it and puts it back on the
 list (including past-due items, which return as overdue).
 
@@ -146,6 +154,24 @@ show, pick the person each belongs to (or "Family"), and **Save**.
   "Google sign-in needs attention".
 - The refresh token lives only in the database (data volume). OAuth codes are redacted from
   the access log. **Disconnect** revokes the grant at Google and deletes synced data.
+
+## Other calendars (.ics links and files)
+
+Settings → **Other calendars** adds any calendar that publishes an iCal link (college,
+school, sports, work) or an exported `.ics` file, assigned to a person or the whole family.
+
+- Saved in the database (data volume), not `.env`: they work immediately, need no restart,
+  and are backed up with everything else. Links often contain a private token, so the page
+  only ever shows the host name, and errors/logs never include the link.
+- Links (`https://`, `http://`, `webcal://`) are re-downloaded every `ICS_REFRESH_MINUTES`;
+  the last good copy is kept, so a failed download keeps showing the old events and the
+  calendar page shows "<name> updated N h ago". Uploaded files never change until re-added.
+- Expansion (`app/sync/ics.py`, via `recurring-ical-events`) handles RRULE/EXDATE/RDATE,
+  moved or cancelled occurrences (RECURRENCE-ID, STATUS:CANCELLED), VTIMEZONE (including
+  Windows zone names from Outlook/Exchange), X-WR-TIMEZONE, floating times (read as
+  `APP_TIMEZONE`), DURATION and all-day events.
+- **If this is ever exposed beyond the LAN:** anyone who can open Settings can add a link the
+  server will fetch. Turn on authentication (`AUTH_MODE`) first.
 
 ## Access and privacy
 

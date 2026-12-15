@@ -109,8 +109,23 @@ def test_completed_survives_feed_refresh(db):
 
 # ---------- routes ----------
 
-def test_week_page_shows_homework_panel(client):
-    assert 'id="homework"' in client.get("/week").text
+def test_homework_has_its_own_page(client):
+    week = client.get("/week").text
+    assert 'id="homework"' not in week and 'href="/homework"' in week
+    page = client.get("/homework").text
+    assert 'id="homework"' in page and 'aria-current="page"' in page
+
+
+@time_machine.travel(NOW, tick=False)
+def test_tab_badge_counts_open_items_and_updates_on_toggle(client):
+    r = client.post("/homework", data={"title": "Poster", "due_date": "2026-12-14"})
+    assert '<span class="badge">1 due</span>' in r.text  # tabs come back with the list
+    assert '<span class="badge">1 due</span>' in client.get("/week").text
+    item_id = re.search(r'data-post="/homework/(\d+)/toggle"', r.text)[1]
+    r = client.post(f"/homework/{item_id}/toggle")
+    assert 'class="badge' not in r.text
+    client.post("/homework", data={"title": "Late", "due_date": "2026-12-10"})
+    assert '<span class="badge warn">1 due</span>' in client.get("/week").text
 
 
 @time_machine.travel(NOW, tick=False)
@@ -136,7 +151,7 @@ def test_completed_routes(client):
 
     # Un-checking from the sheet returns both fragments: sheet without it, panel with it.
     r = client.post(f"/homework/{item_id}/toggle?view=completed")
-    sheet, panel = r.text.split('<aside id="homework"')
+    sheet, panel = r.text.split('<div id="homework"')
     assert "Poster" not in sheet and "Nothing checked off yet" in sheet
     assert "Poster" in panel
 

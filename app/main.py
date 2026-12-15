@@ -17,7 +17,7 @@ from app.google.http import urllib_transport
 from app.routes import health, homework, views
 from app.routes import settings as settings_routes
 from app.services.timeutil import local_today
-from app.sync import canvas, google
+from app.sync import canvas, google, ics
 from app.sync.scheduler import run_periodically
 
 log = logging.getLogger("family_calendar")
@@ -77,6 +77,9 @@ def create_app(settings: Settings | None = None) -> FastAPI:
             )))
         else:
             log.info("GOOGLE_CLIENT_ID/SECRET not set; Google Calendar sync disabled")
+        tasks.append(asyncio.create_task(run_periodically(
+            "ics", settings.ics_refresh_minutes * 60, lambda: _sync_ics(settings),
+        )))
         yield
         for task in tasks:
             task.cancel()
@@ -108,6 +111,14 @@ def _sync_google(settings: Settings, transport) -> None:
     conn = connect(settings.db_path)
     try:
         google.sync_all(conn, settings, transport)
+    finally:
+        conn.close()
+
+
+def _sync_ics(settings: Settings) -> None:
+    conn = connect(settings.db_path)
+    try:
+        ics.refresh_all(conn, settings.tz)
     finally:
         conn.close()
 

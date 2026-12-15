@@ -1,15 +1,14 @@
 from __future__ import annotations
 
 import sqlite3
-from datetime import UTC, date, datetime, timedelta
+from datetime import date, timedelta
 
 from fastapi import APIRouter, Depends, Request
 from fastapi.responses import HTMLResponse, RedirectResponse
 
 from app.config import Settings
 from app.deps import get_db, get_settings, templates
-from app.routes.homework import panel_context
-from app.routes.settings import google_status
+from app.routes.common import page_context
 from app.services.calendar import build_days, load_events, load_members
 from app.services.timeutil import local_today, week_start
 
@@ -43,18 +42,9 @@ def week(
             "prev_start": (first - timedelta(days=7)).isoformat(),
             "next_start": (first + timedelta(days=7)).isoformat(),
             "is_current_week": first == week_start(today),
-            "today": today,
-            "now_label": clock_label(datetime.now(UTC).astimezone(tz)),
-            "timezone": settings.app_timezone,
-            "google_status": google_status(db, settings, datetime.now(UTC)),
-            **panel_context(db, settings),
+            **page_context(db, settings, "calendar"),
         },
     )
-
-
-def clock_label(local: datetime) -> str:
-    """'7:05 PM' (matches the client-side clock that takes over after load)."""
-    return f"{local.hour % 12 or 12}:{local.minute:02d} {local:%p}"
 
 
 def week_label(first: date, last: date) -> str:

@@ -1,11 +1,12 @@
 {% extends "base.html" %}
 {% block title %}Settings{% endblock %}
-{% block body %}
+{% block topbar %}
 <header class="topbar">
   <a class="btn" href="/week">&#8249; Calendar</a>
   <h1 class="page-title">Settings</h1>
 </header>
-
+{% endblock %}
+{% block body %}
 <main class="settings">
   {% if message %}<p class="notice">{{ message }}</p>{% endif %}
 
@@ -68,6 +69,61 @@
       </form>
       <p class="hint">Events take the color of the person they're assigned to. Person colors are set in <code>FAMILY_MEMBERS</code> in <code>.env</code>.</p>
     {% endif %}
+  </section>
+
+  <section class="card">
+    <h2>Other calendars (.ics)</h2>
+    <p class="hint">Add any calendar that offers an iCal / .ics link (school, college, sports, work) or an exported .ics file. Links are checked every 30 minutes; uploaded files stay as they are until you upload again.</p>
+
+    {% if ics_calendars %}
+    <table class="calendars">
+      <thead><tr><th>Calendar</th><th>Person</th><th>Source</th><th>Status</th><th></th></tr></thead>
+      <tbody>
+      {% for cal in ics_calendars %}
+        <tr>
+          <td colspan="2">
+            <form method="post" action="/settings/ics/{{ cal.id }}" class="inline-form">
+              <input name="name" value="{{ cal.name }}" maxlength="80" aria-label="Name" required>
+              <select name="member" aria-label="Person for {{ cal.name }}">
+                <option value="">Family (everyone)</option>
+                {% for m in members %}
+                <option value="{{ m.id }}"{% if cal.member_id == m.id %} selected{% endif %}>{{ m.name }}</option>
+                {% endfor %}
+              </select>
+              <button class="btn">Save</button>
+            </form>
+          </td>
+          <td>{{ cal.source }}</td>
+          <td class="status">
+            {% if cal.last_error %}<span class="error">{{ cal.last_error }}</span><br>{% endif %}
+            {{ cal.event_count or 0 }} events{% if cal.updated %} · updated {{ cal.updated }}{% endif %}
+          </td>
+          <td class="row-actions">
+            {% if cal.url %}<form method="post" action="/settings/ics/{{ cal.id }}/refresh"><button class="btn">Refresh</button></form>{% endif %}
+            <form method="post" action="/settings/ics/{{ cal.id }}/delete" onsubmit="return confirm('Remove “{{ cal.name }}” and its events from the screen?')"><button class="btn">Remove</button></form>
+          </td>
+        </tr>
+      {% endfor %}
+      </tbody>
+    </table>
+    {% endif %}
+
+    <form method="post" action="/settings/ics" enctype="multipart/form-data" class="add-ics">
+      <h3>Add a calendar</h3>
+      <div class="field-row">
+        <label>Name <input name="name" required maxlength="80" placeholder="Alex – college classes" autocomplete="off"></label>
+        <label>Person
+          <select name="member">
+            <option value="">Family (everyone)</option>
+            {% for m in members %}<option value="{{ m.id }}">{{ m.name }}</option>{% endfor %}
+          </select>
+        </label>
+      </div>
+      <label>Link <input name="url" type="url" inputmode="url" placeholder="https://… or webcal://…" autocomplete="off"></label>
+      <p class="or">or</p>
+      <label>.ics file <input name="file" type="file" accept=".ics,text/calendar"></label>
+      <button class="btn active">Add calendar</button>
+    </form>
   </section>
 </main>
 {% endblock %}

@@ -34,9 +34,12 @@
       Array.prototype.slice.call(tpl.content.children).forEach(function (fresh) {
         var old = fresh.id && document.getElementById(fresh.id);
         if (!old) return;
-        var scroll = old.scrollTop; // keep the list where the finger was
+        // Keep every scrolled list where the finger left it.
+        var oldScrollers = [old].concat(Array.prototype.slice.call(old.querySelectorAll(".hw-section, .completed")));
+        var tops = oldScrollers.map(function (el) { return el.scrollTop; });
         old.replaceWith(fresh);
-        fresh.scrollTop = scroll;
+        var freshScrollers = [fresh].concat(Array.prototype.slice.call(fresh.querySelectorAll(".hw-section, .completed")));
+        freshScrollers.forEach(function (el, i) { if (tops[i]) el.scrollTop = tops[i]; });
       });
     });
   }
