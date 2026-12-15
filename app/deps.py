@@ -2,6 +2,7 @@ from __future__ import annotations
 
 import sqlite3
 from collections.abc import Iterator
+from datetime import timedelta
 from pathlib import Path
 
 from fastapi import Request
@@ -11,6 +12,7 @@ from app.config import Settings
 from app.db import connect
 
 templates = Jinja2Templates(directory=Path(__file__).parent / "templates")
+templates.env.globals["timedelta"] = timedelta
 
 
 def get_settings(request: Request) -> Settings:

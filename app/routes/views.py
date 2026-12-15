@@ -8,6 +8,7 @@ from fastapi.responses import HTMLResponse, RedirectResponse
 
 from app.config import Settings
 from app.deps import get_db, get_settings, templates
+from app.routes.homework import panel_context
 from app.services.calendar import build_days, load_events, load_members
 from app.services.timeutil import local_today, week_start
 
@@ -44,6 +45,7 @@ def week(
             "today": today,
             "now_label": clock_label(datetime.now(UTC).astimezone(tz)),
             "timezone": settings.app_timezone,
+            **panel_context(db, settings),
         },
     )
 

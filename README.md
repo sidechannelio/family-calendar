@@ -31,7 +31,9 @@ uv run ruff check .
 ```
 
 Time zone, all-day and DST handling live in `app/services/` and are covered in
-`tests/test_timeutil.py` and `tests/test_calendar.py`.
+`tests/test_timeutil.py` and `tests/test_calendar.py`. Feed refreshes are covered in
+`tests/test_canvas.py` against `tests/fixtures/canvas_feed.ics`, a sanitized copy of the
+real feed's structure (no real names or assignments).
 
 ## Configuration (`.env`)
 
@@ -42,7 +44,11 @@ Time zone, all-day and DST handling live in `app/services/` and are covered in
 | `FAMILY_MEMBERS` | placeholders | `Name:color,...`; colors: orange, red, blue, pink, green, purple, teal, yellow or `#hex`. Kept out of git on purpose |
 | `SEED_SAMPLE_DATA` | `true` | Sample events for the current week; `false` removes them |
 | `AUTH_MODE` | `none` | Open on the LAN. Auth modes plug into `app/auth.py` later |
-| `CANVAS_ICS_URL` | empty | Milestone 2. Secret: contains a private token |
+| `CANVAS_ICS_URL` | empty | Canvas calendar feed. Secret: contains a private token. Empty disables homework sync |
+| `CANVAS_REFRESH_MINUTES` | `30` | Feed polling interval |
+| `HOMEWORK_MEMBER` | empty | Whose homework it is (a `FAMILY_MEMBERS` name); tints the panel |
+| `HOMEWORK_OVERDUE_DAYS` | `7` | Unchecked items due within this many past days show as overdue |
+| `HOMEWORK_UPCOMING_DAYS` | `7` | How far ahead the panel looks |
 | `LOG_LEVEL` | `info` | |
 
 `.env` and `data/` are git-ignored. Secrets are never logged (`SecretStr`).
@@ -67,9 +73,10 @@ app/
   db.py            SQLite connection + plain-SQL migration runner (app/migrations/)
   auth.py          single place where access control plugs in
   sample.py        generated sample events
-  routes/          health.py (/healthz), views.py (/week)
-  services/        timeutil.py (TZ/DST helpers), calendar.py (day layout)
-  sync/            Canvas and Google sync jobs (M2+)
+  routes/          health.py (/healthz), views.py (/week), homework.py (panel actions)
+  services/        timeutil.py (TZ/DST helpers), calendar.py (day layout),
+                   homework.py (panel grouping, check-offs, sync freshness)
+  sync/            canvas.py (feed parse + apply), scheduler.py (periodic jobs)
   templates/, static/
 tests/
 ```
@@ -79,6 +86,28 @@ Data conventions:
 - Timed events are stored in UTC (`YYYY-MM-DDTHH:MM:SSZ`), shown in `APP_TIMEZONE`.
 - All-day events are stored as local dates with an exclusive end date (Google/iCal style).
 - Timed events that cross midnight show in the all-day row with "from"/"until" hints.
+
+## Homework (Canvas)
+
+The Canvas calendar feed is fetched at startup and every `CANVAS_REFRESH_MINUTES`
+(`app/sync/canvas.py`). What the feed contains and how it's handled:
+
+- Only assignments (`UID:event-assignment-*`) become homework; course calendar events
+  (`event-calendar-event-*`) are skipped.
+- Teachers' per-section due dates appear as `event-assignment-override-<n>` with a
+  *different* UID. Items are therefore keyed on the assignment id in the item URL
+  (`#assignment_<id>`), so a UID change never loses a check mark.
+- Date-only items are due by end of day; timed items show "by 10:02 AM".
+- Check marks live in their own table (`homework_done`) and are never touched by a sync.
+- Items that leave the feed are hidden, not deleted; if they come back, so does their state.
+- If a fetch or parse fails, the last good data stays and the panel says
+  "Couldn't reach Canvas · showing data from 2 h ago". Tap that line to retry.
+- The feed has **no submission status**, so "overdue" means past due and not checked off
+  on this screen.
+- The feed URL is never logged or stored outside `.env`; errors are redacted.
+
+Manual assignments: tap **+ Add** in the panel. They can be checked off and removed (×).
+Canvas items can only be checked off.
 
 ## Access and privacy
 

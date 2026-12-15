@@ -1,0 +1,45 @@
+{% macro item_row(item, show_date=false) %}
+<li class="hw-item{% if item.done %} done{% endif %}">
+  <button class="hw-row" data-post="/homework/{{ item.id }}/toggle" aria-pressed="{{ 'true' if item.done else 'false' }}">
+    <span class="hw-box" aria-hidden="true">{% if item.done %}&#10003;{% endif %}</span>
+    <span class="hw-text">
+      <span class="hw-title">{{ item.title }}</span>
+      <span class="hw-meta">
+        {%- if show_date %}{{ item.due_date.strftime('%a %b') }} {{ item.due_date.day }}{% endif -%}
+        {%- if show_date and (item.course or item.due_time) %} · {% endif -%}
+        {{ item.course or '' }}{% if item.course and item.due_time %} · {% endif %}{% if item.due_time %}by {{ item.due_time }}{% endif -%}
+      </span>
+    </span>
+  </button>
+  {% if item.manual %}
+  <button class="hw-delete" data-post="/homework/{{ item.id }}/delete" data-confirm="Remove “{{ item.title }}”?" aria-label="Remove {{ item.title }}">&times;</button>
+  {% endif %}
+</li>
+{% endmacro %}
+
+<aside id="homework" class="homework" aria-label="Homework"{% if hw_member %} style="--c: {{ hw_member.color }}"{% endif %}>
+  <div class="hw-head">
+    <h2>{% if hw_member %}{{ hw_member.name }}’s homework{% else %}Homework{% endif %}</h2>
+    <button class="btn btn-small" data-open="add-homework" aria-label="Add assignment">+ Add</button>
+  </div>
+  <button class="hw-sync{% if hw.sync and hw.sync.warning %} warning{% endif %}" data-post="/homework/refresh" title="Refresh now">
+    {{ hw.sync.label if hw.sync else '' }} &#8635;
+  </button>
+
+  <h3 class="hw-group">Due today</h3>
+  {% if hw.today %}
+  <ul class="hw-list">{% for item in hw.today %}{{ item_row(item) }}{% endfor %}</ul>
+  {% else %}
+  <p class="hw-none">Nothing due today</p>
+  {% endif %}
+
+  {% if hw.overdue %}
+  <h3 class="hw-group overdue">Overdue · {{ hw.overdue | length }}</h3>
+  <ul class="hw-list">{% for item in hw.overdue %}{{ item_row(item, true) }}{% endfor %}</ul>
+  {% endif %}
+
+  {% for due, items in hw.upcoming %}
+  <h3 class="hw-group">{{ 'Tomorrow' if (due - today).days == 1 else due.strftime('%A') }} <span class="hw-date">{{ due.strftime('%b') }} {{ due.day }}</span></h3>
+  <ul class="hw-list">{% for item in items %}{{ item_row(item) }}{% endfor %}</ul>
+  {% endfor %}
+</aside>

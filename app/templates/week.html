@@ -48,9 +48,25 @@
   </section>
   {% endfor %}
 
-  <aside class="homework" aria-label="Homework">
-    <h2>Homework</h2>
-    <p class="placeholder">Canvas assignments will show here: overdue, due today and this week.</p>
-  </aside>
+  {% include "partials/homework.html" %}
 </main>
+
+<dialog id="add-homework" class="sheet">
+  <form method="post" action="/homework" data-swap="homework">
+    <h2>Add assignment</h2>
+    <label>What
+      <input name="title" required maxlength="200" autocomplete="off" placeholder="Science poster">
+    </label>
+    <label>Class <span class="optional">(optional)</span>
+      <input name="course" maxlength="100" autocomplete="off" placeholder="Biology">
+    </label>
+    <label>Due
+      <input name="due_date" type="date" required value="{{ (today + timedelta(days=1)).isoformat() }}">
+    </label>
+    <div class="sheet-actions">
+      <button type="button" class="btn" data-close>Cancel</button>
+      <button type="submit" class="btn active">Add</button>
+    </div>
+  </form>
+</dialog>
 {% endblock %}

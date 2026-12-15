@@ -9,7 +9,7 @@ from pathlib import Path
 from typing import Literal
 from zoneinfo import ZoneInfo
 
-from pydantic import SecretStr, field_validator
+from pydantic import Field, SecretStr, field_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 # Named colors chosen to stay distinguishable from across a room.
@@ -60,6 +60,10 @@ class Settings(BaseSettings):
     seed_sample_data: bool = True
     auth_mode: Literal["none"] = "none"
     canvas_ics_url: SecretStr = SecretStr("")
+    canvas_refresh_minutes: int = Field(30, ge=5)
+    homework_member: str = ""  # whose homework it is; their color tints the panel
+    homework_overdue_days: int = Field(7, ge=0)
+    homework_upcoming_days: int = Field(7, ge=1)
     log_level: str = "info"
 
     @field_validator("app_timezone")

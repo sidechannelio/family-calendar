@@ -1,0 +1,83 @@
+BEGIN:VCALENDAR
+VERSION:2.0
+PRODID:icalendar-ruby
+CALSCALE:GREGORIAN
+METHOD:PUBLISH
+X-WR-CALNAME:Student Calendar (Canvas)
+BEGIN:VEVENT
+DTSTAMP:20261201T120000Z
+UID:event-assignment-1001
+DTSTART;VALUE=DATE;VALUE=DATE:20261214
+CLASS:PUBLIC
+DESCRIPTION:
+SEQUENCE:0
+SUMMARY:Bellwork 1-1 [Geometry - Teacher A ]
+URL;VALUE=URI:https://school.example.com/calendar?include_contexts=course
+ _100&month=12&year=2026#assignment_1001
+X-ALT-DESC;FMTTYPE=text/html:
+END:VEVENT
+BEGIN:VEVENT
+DTSTAMP:20261201T120000Z
+UID:event-assignment-override-5001
+DTSTART:20261215T150200Z
+DTEND:20261215T150200Z
+CLASS:PUBLIC
+DESCRIPTION:
+SEQUENCE:0
+SUMMARY:Unit 1 Review (4th Period) [Sign Language 1 - Teacher B - p06 - s00
+ 6]
+URL;VALUE=URI:https://school.example.com/calendar?include_contexts=course
+ _200&month=12&year=2026#assignment_1002
+END:VEVENT
+BEGIN:VEVENT
+DTSTAMP:20261201T120000Z
+UID:event-assignment-1003
+DTSTART;VALUE=DATE;VALUE=DATE:20261216
+CLASS:PUBLIC
+DESCRIPTION:Study the outline.\nBring notes.
+SEQUENCE:0
+SUMMARY:Cells\, Plants\, and Energy Test Review [Biology - Teacher C]
+URL;VALUE=URI:https://school.example.com/calendar?include_contexts=course
+ _300&month=12&year=2026#assignment_1003
+END:VEVENT
+BEGIN:VEVENT
+DTSTAMP:20261201T120000Z
+UID:event-assignment-1004
+DTSTART;VALUE=DATE;VALUE=DATE:20261210
+CLASS:PUBLIC
+SEQUENCE:0
+SUMMARY:Reading Log [English 1 - Teacher D ]
+URL;VALUE=URI:https://school.example.com/calendar?include_contexts=course
+ _400&month=12&year=2026#assignment_1004
+END:VEVENT
+BEGIN:VEVENT
+DTSTAMP:20261201T120000Z
+UID:event-assignment-1007
+DTSTART:20261216T033000Z
+DTEND:20261216T033000Z
+CLASS:PUBLIC
+SEQUENCE:0
+SUMMARY:Late-night Discussion Post [English 1 - Teacher D ]
+URL;VALUE=URI:https://school.example.com/calendar?include_contexts=course
+ _400&month=12&year=2026#assignment_1007
+END:VEVENT
+BEGIN:VEVENT
+DTSTAMP:20261201T120000Z
+UID:event-assignment-1008
+DTSTART;VALUE=DATE;VALUE=DATE:20270108
+CLASS:PUBLIC
+SEQUENCE:0
+SUMMARY:Concert Participation
+URL;VALUE=URI:https://school.example.com/calendar#assignment_1008
+END:VEVENT
+BEGIN:VEVENT
+DTSTAMP:20261201T120000Z
+UID:event-calendar-event-9001
+DTSTART:20261217T130000Z
+DTEND:20261217T200000Z
+CLASS:PUBLIC
+SEQUENCE:0
+SUMMARY:Field Trip [Biology - Teacher C]
+URL;VALUE=URI:https://school.example.com/calendar#calendar_event_9001
+END:VEVENT
+END:VCALENDAR
