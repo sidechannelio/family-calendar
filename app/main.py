@@ -58,6 +58,9 @@ def create_app(settings: Settings | None = None) -> FastAPI:
             if seed_members(conn, settings.members, settings.homework_member):
                 log.info("added family members from FAMILY_MEMBERS")
             app.state.settings = prefs.load(conn, settings)
+            env_url = settings.canvas_ics_url.get_secret_value()
+            if env_url:
+                canvas.adopt_env_feed(conn, env_url)
             if settings.seed_sample_data:
                 count = sample.seed(conn, settings.tz, local_today(settings.tz))
                 log.info("seeded %d sample events", count)
@@ -71,14 +74,10 @@ def create_app(settings: Settings | None = None) -> FastAPI:
             return app.state.settings
 
         tasks = []
-        url = settings.canvas_ics_url.get_secret_value()
-        if url:
-            tasks.append(asyncio.create_task(run_periodically(
-                "canvas", lambda: current().canvas_refresh_minutes * 60,
-                lambda: _sync_canvas(current(), url),
-            )))
-        else:
-            log.info("CANVAS_ICS_URL not set; homework sync disabled")
+        tasks.append(asyncio.create_task(run_periodically(
+            "canvas", lambda: current().canvas_refresh_minutes * 60,
+            lambda: _sync_canvas(current()),
+        )))
         # Google can be configured later in Settings, so the job always runs and skips
         # itself until a client ID and secret exist.
         tasks.append(asyncio.create_task(run_periodically(
@@ -120,10 +119,10 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     return app
 
 
-def _sync_canvas(settings: Settings, url: str) -> None:
+def _sync_canvas(settings: Settings) -> None:
     conn = connect(settings.db_path)
     try:
-        canvas.sync_once(conn, url, settings.tz)
+        canvas.sync_all(conn, settings.tz)
     finally:
         conn.close()
 

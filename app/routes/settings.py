@@ -26,7 +26,7 @@ from app.services import parent, prefs
 from app.services.calendar import load_members
 from app.services.homework import ago
 from app.services.timeutil import parse_utc_str
-from app.sync import google, ics
+from app.sync import canvas, google, ics
 
 log = logging.getLogger(__name__)
 page_router = APIRouter()
@@ -74,6 +74,16 @@ def settings_page(
              "updated": ago(now - parse_utc_str(c["last_success_at"]))
              if c["last_success_at"] else None}
             for c in db.execute("SELECT * FROM ics_calendars ORDER BY name")
+        ],
+        "feeds": [
+            {**dict(f), "source": ics.describe_source(f["url"]),
+             "updated": ago(now - parse_utc_str(f["last_success_at"]))
+             if f["last_success_at"] else None}
+            for f in db.execute(
+                "SELECT f.id, f.name, f.url, f.member_id, f.last_success_at, f.last_error,"
+                " f.item_count, m.name AS member_name, m.color AS member_color"
+                " FROM homework_feeds f JOIN members m ON m.id = f.member_id"
+                " ORDER BY m.sort_order, m.name, f.name")
         ],
         "ics_minutes": settings.ics_refresh_minutes,
         "data_dir": str(settings.data_dir),
@@ -130,6 +140,49 @@ def delete_member(member_id: int, db: sqlite3.Connection = Depends(get_db)) -> R
 
 def _require_member(db: sqlite3.Connection, member_id: int) -> None:
     if not people.exists(db, member_id):
+        raise HTTPException(404)
+
+
+# ---------- Homework feeds ----------
+
+@router.post("/settings/feeds")
+async def add_feed(
+    member: str = Form(""),
+    name: str = Form(""),
+    url: str = Form(""),
+    db: sqlite3.Connection = Depends(get_db),
+    settings: Settings = Depends(get_settings),
+) -> RedirectResponse:
+    students = {p.id for p in people.list_all(db) if p.is_student}
+    if not member.isdigit() or int(member) not in students:
+        return _back("Pick which student this feed is for", "feeds")
+    try:
+        await asyncio.to_thread(canvas.add_feed, db, int(member), name, url, settings.tz)
+    except canvas.FeedError as e:
+        return _back(f"Couldn't add the feed: {e}", "feeds")
+    return _back("Homework feed added", "feeds")
+
+
+@router.post("/settings/feeds/{feed_id}/refresh")
+async def refresh_feed(
+    feed_id: int,
+    db: sqlite3.Connection = Depends(get_db),
+    settings: Settings = Depends(get_settings),
+) -> RedirectResponse:
+    _require_feed(db, feed_id)
+    ok = await asyncio.to_thread(canvas.sync_feed, db, feed_id, settings.tz)
+    return _back("Updated" if ok else "Couldn't update that feed (see below)", "feeds")
+
+
+@router.post("/settings/feeds/{feed_id}/delete")
+def delete_feed(feed_id: int, db: sqlite3.Connection = Depends(get_db)) -> RedirectResponse:
+    _require_feed(db, feed_id)
+    canvas.remove_feed(db, feed_id)
+    return _back("Homework feed removed", "feeds")
+
+
+def _require_feed(db: sqlite3.Connection, feed_id: int) -> None:
+    if db.execute("SELECT 1 FROM homework_feeds WHERE id = ?", (feed_id,)).fetchone() is None:
         raise HTTPException(404)
 
 
@@ -355,4 +408,4 @@ def _back(message: str, section: str = "") -> RedirectResponse:
                             status_code=303)
 
 
-SECTIONS = ("members", "parent", "google", "calendars", "sync")
+SECTIONS = ("members", "parent", "feeds", "google", "calendars", "sync")

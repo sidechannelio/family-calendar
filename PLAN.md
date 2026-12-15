@@ -8,8 +8,8 @@
 | 4 | Separate Calendar and Homework pages; add calendars from .ics links/files in Settings | Done |
 | 5 | Google Calendar two-way: add/edit/delete; recurring edits default to one occurrence; Google event colors | Done |
 | 6 | Settings and parent mode: members/colors and .env options managed in Settings; parent PIN | Done |
-| 7 | Students and homework feeds: Canvas feeds per student in Settings; per-student homework tabs | Next |
-| 8 | Homework review: overdue statuses, parent approval, parent review queue | |
+| 7 | Students and homework feeds: Canvas feeds per student in Settings; per-student homework tabs | Done |
+| 8 | Homework review: overdue statuses, parent approval, parent review queue | Next |
 | 9 | Month view (calendar and homework); hide declined invites | |
 | 10 | Touch input and screen schedule: in-page keyboard, night dimming, sleep schedule | |
 | 11 | Household: shopping list, to-dos, recurring chores, meal planner | |
@@ -88,8 +88,10 @@
 - On-screen keyboard will be built into the page, not an OS keyboard.
 - Homework identity is the Canvas assignment id from the item URL, not the raw UID, because
   overrides change the UID (see README). Falls back to the UID if a URL has no id.
-- Homework page columns: due today, overdue (last 7 days), then the next 7 days by day.
-- Calendar and Homework are separate pages with big tabs; the Homework tab shows "N due".
+- Homework page: a tab per student (their color, "N due" badge); columns Due today,
+  Coming up, Overdue. Homework rows and check marks are keyed per student
+  (`member_id`, `item_key`), so the same Canvas assignment can belong to two students.
+- Calendar and Homework are separate pages with big tabs; counts live on the student tabs.
 - Calendars added in Settings (.ics links/files) are stored in the database, not `.env`, so
   they apply without a restart and get backed up with the data volume.
 - Plain JS (`app/static/app.js`) swaps panel fragments; htmx not needed so far.
@@ -108,6 +110,7 @@
 - Add-assignment form uses normal inputs; the in-page keyboard (M10) will attach to them.
 - Canvas feed has no submission status: on first sync, a month of past items show as
   overdue until checked off (limited to HOMEWORK_OVERDUE_DAYS).
+- Homework opens on the first student; it doesn't remember the last tab chosen.
 - Sample events: turn off with SEED_SAMPLE_DATA=false once Google is connected.
 - Colors: Google event color > person color (Settings → Family) > Google calendar color for
   "Family" calendars. Events on the shared Family calendar without their own color use the

@@ -17,18 +17,29 @@
 </li>
 {% endmacro %}
 
-<div id="homework" class="homework"{% if hw_member %} style="--c: {{ hw_member.color }}"{% endif %}>
+<div id="homework" class="homework"{% if student %} style="--c: {{ student.color }}"{% endif %}>
   <div class="hw-head">
-    <h1>{% if hw_member %}{{ hw_member.name }}’s homework{% else %}Homework{% endif %}</h1>
-    <button class="hw-sync{% if hw.sync and hw.sync.warning %} warning{% endif %}" data-post="/homework/refresh" title="Refresh now">
+    <nav class="student-tabs" aria-label="Students">
+      {% for t in tabs %}
+      {% set current = student and t.member.id == student.id %}
+      <a class="student-tab{% if current %} active{% endif %}" href="/homework?student={{ t.member.id }}" style="--c: {{ t.member.color }}; --ink: {{ t.member.ink }}"{% if current %} aria-current="page"{% endif %}>
+        {{ t.member.name }}
+        {% if t.due %}<span class="badge{% if t.overdue %} warn{% endif %}">{{ t.due }} due</span>{% endif %}
+      </a>
+      {% endfor %}
+    </nav>
+    {% if student %}
+    <button class="hw-sync{% if hw.sync and hw.sync.warning %} warning{% endif %}" data-post="/homework/refresh?student={{ student.id }}" title="Refresh now">
       {{ hw.sync.label if hw.sync else '' }} &#8635;
     </button>
     <div class="hw-actions">
-      <button class="btn" data-open="completed-sheet" data-load="/homework/completed" aria-label="Completed assignments">&#10003; Completed</button>
+      <button class="btn" data-open="completed-sheet" data-load="/homework/completed?student={{ student.id }}" aria-label="Completed assignments">&#10003; Completed</button>
       <button class="btn active" data-open="add-homework" aria-label="Add assignment">+ Add</button>
     </div>
+    {% endif %}
   </div>
 
+  {% if student %}
   <div class="hw-columns">
     <section class="hw-section">
       <h2 class="hw-group">Due today</h2>
@@ -36,15 +47,6 @@
       <ul class="hw-list">{% for item in hw.today %}{{ item_row(item) }}{% endfor %}</ul>
       {% else %}
       <p class="hw-none">Nothing due today</p>
-      {% endif %}
-    </section>
-
-    <section class="hw-section">
-      <h2 class="hw-group{% if hw.overdue %} overdue{% endif %}">Overdue{% if hw.overdue %} · {{ hw.overdue | length }}{% endif %}</h2>
-      {% if hw.overdue %}
-      <ul class="hw-list">{% for item in hw.overdue %}{{ item_row(item, true) }}{% endfor %}</ul>
-      {% else %}
-      <p class="hw-none">Nothing overdue</p>
       {% endif %}
     </section>
 
@@ -57,5 +59,20 @@
       <p class="hw-none">Nothing in the next week</p>
       {% endfor %}
     </section>
+
+    <section class="hw-section">
+      <h2 class="hw-group{% if hw.overdue %} overdue{% endif %}">Overdue{% if hw.overdue %} · {{ hw.overdue | length }}{% endif %}</h2>
+      {% if hw.overdue %}
+      <ul class="hw-list">{% for item in hw.overdue %}{{ item_row(item, true) }}{% endfor %}</ul>
+      {% else %}
+      <p class="hw-none">Nothing overdue</p>
+      {% endif %}
+    </section>
   </div>
+  {% else %}
+  <div class="hw-empty">
+    <h1>Homework</h1>
+    <p>No students yet. In <a href="/settings#members">Settings → Family</a>, mark who's a student, then add their Canvas feed under Homework feeds.</p>
+  </div>
+  {% endif %}
 </div>

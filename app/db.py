@@ -21,8 +21,9 @@ def connect(path: Path) -> sqlite3.Connection:
     return conn
 
 
-def migrate(conn: sqlite3.Connection) -> list[str]:
-    """Apply unapplied migrations in filename order. Returns the versions applied."""
+def migrate(conn: sqlite3.Connection, until: str | None = None) -> list[str]:
+    """Apply unapplied migrations in filename order. Returns the versions applied.
+    `until` stops before the first version at or after it (tests of upgrades use it)."""
     conn.execute(
         "CREATE TABLE IF NOT EXISTS schema_migrations ("
         " version TEXT PRIMARY KEY,"
@@ -32,6 +33,8 @@ def migrate(conn: sqlite3.Connection) -> list[str]:
     newly_applied = []
     for path in sorted(MIGRATIONS_DIR.glob("*.sql")):
         version = path.stem
+        if until is not None and version >= until:
+            break
         if version in applied:
             continue
         # executescript commits any open transaction first; wrap each file in its own.

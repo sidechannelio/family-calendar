@@ -13,6 +13,10 @@ class Member:
     name: str
     color: str
 
+    @property
+    def ink(self) -> str:
+        return ink_for(self.color)
+
 
 @dataclass(frozen=True)
 class Event:

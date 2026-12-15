@@ -1,6 +1,4 @@
 <nav id="tabs" class="tabs" aria-label="Pages">
   <a class="tab{% if active == 'calendar' %} active{% endif %}" href="/week"{% if active == 'calendar' %} aria-current="page"{% endif %}>Calendar</a>
-  <a class="tab{% if active == 'homework' %} active{% endif %}" href="/homework"{% if active == 'homework' %} aria-current="page"{% endif %}>
-    Homework{% if hw_badge.count %} <span class="badge{% if hw_badge.overdue %} warn{% endif %}">{{ hw_badge.count }} due</span>{% endif %}
-  </a>
+  <a class="tab{% if active == 'homework' %} active{% endif %}" href="/homework"{% if active == 'homework' %} aria-current="page"{% endif %}>Homework</a>
 </nav>

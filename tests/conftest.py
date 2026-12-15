@@ -39,3 +39,21 @@ def db(settings: Settings):
 def client(settings: Settings) -> Iterator[TestClient]:
     with TestClient(create_app(settings)) as c:
         yield c
+
+
+def student_feed(conn, name: str = "Delta",
+                 url: str = "https://school.example.com/feeds/calendars/user_SECRETTOKEN123.ics"):
+    """Mark `name` as a student with one homework feed (created once). Returns
+    (member_id, feed_id)."""
+    member_id = conn.execute("SELECT id FROM members WHERE name = ?", (name,)).fetchone()[0]
+    row = conn.execute("SELECT id FROM homework_feeds WHERE member_id = ?",
+                       (member_id,)).fetchone()
+    if row:
+        return member_id, row[0]
+    with conn:
+        conn.execute("UPDATE members SET is_student = 1 WHERE id = ?", (member_id,))
+        feed_id = conn.execute(
+            "INSERT INTO homework_feeds (member_id, name, url) VALUES (?, 'Canvas', ?)",
+            (member_id, url),
+        ).lastrowid
+    return member_id, feed_id

@@ -5,7 +5,8 @@ from zoneinfo import ZoneInfo
 import pytest
 
 from app.services.homework import load_panel, sync_info, toggle_done
-from app.sync.canvas import FeedError, parse_feed, short_course, split_summary, sync_once
+from app.sync.canvas import FeedError, parse_feed, short_course, split_summary, sync_feed
+from tests.conftest import student_feed
 
 NY = ZoneInfo("America/New_York")
 FEED = (Path(__file__).parent / "fixtures" / "canvas_feed.ics").read_bytes()
@@ -19,7 +20,8 @@ def items_by_key():
 
 
 def panel(db, today=TODAY):
-    return load_panel(db, today, NY, overdue_days=7, upcoming_days=7)
+    member_id, _ = student_feed(db)
+    return load_panel(db, member_id, today, NY, overdue_days=7, upcoming_days=7)
 
 
 def feed_without(*uids):
@@ -109,7 +111,8 @@ def test_assignment_and_its_override_dedupe_to_override():
 # ---------- syncing ----------
 
 def sync(db, body=FEED, now=NOW):
-    return sync_once(db, URL, NY, now=now, fetcher=lambda _url: body)
+    _, feed_id = student_feed(db, url=URL)
+    return sync_feed(db, feed_id, NY, now=now, fetcher=lambda _url: body)
 
 
 def item_id(db, key):
@@ -156,9 +159,10 @@ def test_failed_fetch_keeps_last_good_data_and_reports_age(db):
         raise ConnectionError("network down")
 
     later = NOW + timedelta(hours=2)
-    assert not sync_once(db, URL, NY, now=later, fetcher=boom)
+    _, feed_id = student_feed(db)
+    assert not sync_feed(db, feed_id, NY, now=later, fetcher=boom)
     assert len(panel(db).today) == 1
-    info = sync_info(db, True, later, 30)
+    info = sync_info(db, student_feed(db)[0], later, 30)
     assert info.warning
     assert info.label == "Couldn't reach Canvas · showing data from 2 h ago"
 
@@ -173,17 +177,20 @@ def test_errors_never_record_the_feed_url(db, caplog):
     def leaky(url):
         raise ValueError(f"unknown url type: {url}")
 
-    sync_once(db, URL, NY, now=NOW, fetcher=leaky)
-    error = db.execute("SELECT last_error FROM sync_status").fetchone()[0]
+    _, feed_id = student_feed(db, url=URL)
+    sync_feed(db, feed_id, NY, now=NOW, fetcher=leaky)
+    error = db.execute("SELECT last_error FROM homework_feeds").fetchone()[0]
     assert "SECRETTOKEN" not in error and "<feed url>" in error
     assert "SECRETTOKEN" not in caplog.text
 
 
 def test_sync_info_states(db):
-    assert sync_info(db, False, NOW, 30).label == "Canvas feed not set up"
-    assert sync_info(db, True, NOW, 30).label == "Waiting for first Canvas sync"
+    alpha = db.execute("SELECT id FROM members WHERE name = 'Alpha'").fetchone()[0]
+    assert sync_info(db, alpha, NOW, 30).label == "No homework feed (add one in Settings)"
+    member_id, _ = student_feed(db)
+    assert sync_info(db, member_id, NOW, 30).label == "Waiting for first Canvas sync"
     sync(db)
-    fresh = sync_info(db, True, NOW + timedelta(minutes=5), 30)
+    fresh = sync_info(db, member_id, NOW + timedelta(minutes=5), 30)
     assert (fresh.label, fresh.warning) == ("Updated 5 min ago", False)
     # No successful sync in over two intervals: flag it even without a recorded error.
-    assert sync_info(db, True, NOW + timedelta(hours=3), 30).warning
+    assert sync_info(db, member_id, NOW + timedelta(hours=3), 30).warning

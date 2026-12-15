@@ -11,8 +11,9 @@ What the real feed looks like (inspected Dec 2026):
   - SUMMARY is 'Title [Course name - Teacher - period - section]'.
   - The feed only covers roughly the last month onward; older items drop out.
 
-Failures never touch existing rows: the last good data stays and sync_status records the
-error so the screen can say how old the data is.
+Each feed (Settings → Homework feeds) belongs to one student. Failures never touch existing
+rows: the last good data stays and the feed row records the error so the screen can say how
+old the data is.
 """
 
 from __future__ import annotations
@@ -114,45 +115,44 @@ def parse_feed(data: bytes, tz: tzinfo) -> list[FeedItem]:
     return list(by_key.values())
 
 
-def apply_feed(conn: sqlite3.Connection, items: list[FeedItem], now: datetime) -> None:
-    """Upsert feed items and mark missing ones as gone. Never touches homework_done."""
+def apply_feed(conn: sqlite3.Connection, feed_id: int, items: list[FeedItem],
+               now: datetime) -> None:
+    """Upsert a feed's items for its student and mark ones it no longer lists as gone.
+    Never touches homework_done."""
+    member_id = conn.execute("SELECT member_id FROM homework_feeds WHERE id = ?",
+                             (feed_id,)).fetchone()[0]
     now_s = to_utc_str(now)
     with conn:
         for it in items:
             conn.execute(
-                "INSERT INTO homework (item_key, source, uid, title, course, url, description,"
-                " due_date, due_at, in_feed, first_seen_at, last_seen_at)"
-                " VALUES (?, 'canvas', ?, ?, ?, ?, ?, ?, ?, 1, ?, ?)"
-                " ON CONFLICT (item_key) DO UPDATE SET uid = excluded.uid,"
-                " title = excluded.title, course = excluded.course, url = excluded.url,"
-                " description = excluded.description, due_date = excluded.due_date,"
-                " due_at = excluded.due_at, in_feed = 1, last_seen_at = excluded.last_seen_at",
-                (it.item_key, it.uid, it.title, it.course, it.url, it.description,
-                 it.due_date.isoformat(), it.due_at and to_utc_str(it.due_at), now_s, now_s),
+                "INSERT INTO homework (member_id, feed_id, item_key, source, uid, title, course,"
+                " url, description, due_date, due_at, in_feed, first_seen_at, last_seen_at)"
+                " VALUES (?, ?, ?, 'canvas', ?, ?, ?, ?, ?, ?, ?, 1, ?, ?)"
+                " ON CONFLICT (member_id, item_key) DO UPDATE SET feed_id = excluded.feed_id,"
+                " uid = excluded.uid, title = excluded.title, course = excluded.course,"
+                " url = excluded.url, description = excluded.description,"
+                " due_date = excluded.due_date, due_at = excluded.due_at, in_feed = 1,"
+                " last_seen_at = excluded.last_seen_at",
+                (member_id, feed_id, it.item_key, it.uid, it.title, it.course, it.url,
+                 it.description, it.due_date.isoformat(), it.due_at and to_utc_str(it.due_at),
+                 now_s, now_s),
             )
         conn.execute(
-            "UPDATE homework SET in_feed = 0 WHERE source = 'canvas'"
+            "UPDATE homework SET in_feed = 0 WHERE feed_id = ?"
             " AND item_key NOT IN (SELECT value FROM json_each(?))",
-            (json.dumps([it.item_key for it in items]),),
+            (feed_id, json.dumps([it.item_key for it in items])),
         )
         conn.execute(
-            "INSERT INTO sync_status (source, last_attempt_at, last_success_at, last_error,"
-            " item_count) VALUES (?, ?, ?, NULL, ?)"
-            " ON CONFLICT (source) DO UPDATE SET last_attempt_at = excluded.last_attempt_at,"
-            " last_success_at = excluded.last_success_at, last_error = NULL,"
-            " item_count = excluded.item_count",
-            (SOURCE, now_s, now_s, len(items)),
+            "UPDATE homework_feeds SET last_attempt_at = ?, last_success_at = ?,"
+            " last_error = NULL, item_count = ? WHERE id = ?",
+            (now_s, now_s, len(items), feed_id),
         )
 
 
-def record_failure(conn: sqlite3.Connection, error: str, now: datetime) -> None:
+def record_failure(conn: sqlite3.Connection, feed_id: int, error: str, now: datetime) -> None:
     with conn:
-        conn.execute(
-            "INSERT INTO sync_status (source, last_attempt_at, last_error) VALUES (?, ?, ?)"
-            " ON CONFLICT (source) DO UPDATE SET last_attempt_at = excluded.last_attempt_at,"
-            " last_error = excluded.last_error",
-            (SOURCE, to_utc_str(now), error),
-        )
+        conn.execute("UPDATE homework_feeds SET last_attempt_at = ?, last_error = ? WHERE id = ?",
+                     (to_utc_str(now), error, feed_id))
 
 
 def fetch(url: str, timeout: float = 30) -> bytes:
@@ -161,19 +161,114 @@ def fetch(url: str, timeout: float = 30) -> bytes:
         return resp.read(10 * 1024 * 1024)
 
 
-def sync_once(conn: sqlite3.Connection, url: str, tz: tzinfo, now: datetime | None = None,
+def _redact(e: Exception, url: str) -> str:
+    # The URL carries a private token; make sure it never reaches logs, the DB or the page.
+    return f"{type(e).__name__}: {e}".replace(url, "<feed url>")[:300]
+
+
+def sync_feed(conn: sqlite3.Connection, feed_id: int, tz: tzinfo, now: datetime | None = None,
               fetcher: Callable[[str], bytes] | None = None) -> bool:
-    """Fetch and apply the feed. Returns True on success; failures are recorded, not raised."""
+    """Fetch and apply one feed. Returns True on success; failures are recorded, not raised."""
     with _lock:
         now = now or datetime.now(UTC)
+        row = conn.execute("SELECT url FROM homework_feeds WHERE id = ?", (feed_id,)).fetchone()
+        if row is None:
+            return False
+        url = row[0]
         try:
             items = parse_feed((fetcher or fetch)(url), tz)
         except Exception as e:  # network, HTTP, or parse error: keep the last good data
-            # The URL carries a private token; make sure it never reaches logs or the DB.
-            message = f"{type(e).__name__}: {e}".replace(url, "<feed url>")[:300]
-            log.warning("canvas sync failed: %s", message)
-            record_failure(conn, message, now)
+            message = _redact(e, url)
+            log.warning("canvas feed %d sync failed: %s", feed_id, message)
+            record_failure(conn, feed_id, message, now)
             return False
-        apply_feed(conn, items, now)
-        log.info("canvas sync ok: %d items", len(items))
+        apply_feed(conn, feed_id, items, now)
+        log.info("canvas feed %d sync ok: %d items", feed_id, len(items))
         return True
+
+
+def sync_all(conn: sqlite3.Connection, tz: tzinfo, member_id: int | None = None,
+             now: datetime | None = None,
+             fetcher: Callable[[str], bytes] | None = None) -> bool:
+    """Sync every feed (or one student's). True if all of them worked."""
+    query = "SELECT id FROM homework_feeds"
+    args: tuple = ()
+    if member_id is not None:
+        query += " WHERE member_id = ?"
+        args = (member_id,)
+    ids = [r[0] for r in conn.execute(query + " ORDER BY id", args)]
+    return all([sync_feed(conn, i, tz, now, fetcher) for i in ids])
+
+
+def add_feed(conn: sqlite3.Connection, member_id: int, name: str, url: str, tz: tzinfo,
+             now: datetime | None = None,
+             fetcher: Callable[[str], bytes] | None = None) -> int:
+    """Check the link works and is a Canvas-style feed, then save it and load its items.
+    Raises FeedError with a message for the Settings page."""
+    from app.sync.ics import IcsError, normalize_url
+
+    now = now or datetime.now(UTC)
+    name = " ".join(name.split())[:80] or "Canvas"
+    try:
+        url = normalize_url(url)
+    except IcsError as e:
+        raise FeedError(str(e)) from None
+    try:
+        items = parse_feed((fetcher or fetch)(url), tz)
+    except FeedError as e:
+        raise FeedError(f"That link didn't return a calendar feed ({e})") from None
+    except Exception as e:
+        raise FeedError(f"Couldn't download that link ({_redact(e, url)})") from None
+    with conn:
+        feed_id = conn.execute(
+            "INSERT INTO homework_feeds (member_id, name, url, created_at) VALUES (?, ?, ?, ?)",
+            (member_id, name, url, to_utc_str(now)),
+        ).lastrowid
+    apply_feed(conn, feed_id, items, now)
+    return feed_id
+
+
+def remove_feed(conn: sqlite3.Connection, feed_id: int) -> None:
+    """Forget a feed and its assignments. Check marks are kept, so re-adding the same feed
+    brings them back."""
+    with conn:
+        conn.execute("DELETE FROM homework WHERE feed_id = ? AND source = 'canvas'", (feed_id,))
+        conn.execute("DELETE FROM homework_feeds WHERE id = ?", (feed_id,))
+
+
+def adopt_env_feed(conn: sqlite3.Connection, url: str) -> int | None:
+    """One-time move of CANVAS_ICS_URL (from .env) into a homework feed for the first
+    student, along with homework and check marks saved before feeds had students.
+    Returns the new feed id, or None if there's nothing to do yet."""
+    if conn.execute("SELECT 1 FROM app_settings WHERE key = 'canvas_env_adopted'").fetchone():
+        return None
+    student = conn.execute(
+        "SELECT id FROM members WHERE is_student = 1 ORDER BY sort_order, name LIMIT 1"
+    ).fetchone()
+    if student is None:
+        log.warning("CANVAS_ICS_URL is set but no family member is marked as a student;"
+                    " mark one in Settings to move the feed over")
+        return None
+    member_id = student[0]
+    with conn:
+        feed_id = conn.execute(
+            "INSERT INTO homework_feeds (member_id, name, url) VALUES (?, 'Canvas', ?)",
+            (member_id, url),
+        ).lastrowid
+        conn.execute("UPDATE homework SET member_id = ?,"
+                     " feed_id = CASE source WHEN 'canvas' THEN ? END"
+                     " WHERE member_id IS NULL", (member_id, feed_id))
+        conn.execute("UPDATE homework_done SET member_id = ? WHERE member_id IS NULL",
+                     (member_id,))
+        old = conn.execute("SELECT * FROM sync_status WHERE source = ?", (SOURCE,)).fetchone()
+        if old is not None:
+            conn.execute(
+                "UPDATE homework_feeds SET last_attempt_at = ?, last_success_at = ?,"
+                " last_error = ?, item_count = ? WHERE id = ?",
+                (old["last_attempt_at"], old["last_success_at"], old["last_error"],
+                 old["item_count"], feed_id),
+            )
+            conn.execute("DELETE FROM sync_status WHERE source = ?", (SOURCE,))
+        conn.execute("INSERT INTO app_settings (key, value) VALUES ('canvas_env_adopted', '1')")
+    log.info("moved CANVAS_ICS_URL into a homework feed (Settings)")
+    return feed_id

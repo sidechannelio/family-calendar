@@ -52,8 +52,8 @@ for those and holds the server-level options that can't be changed from the scre
 | `APP_TIMEZONE` | `America/New_York` | All day boundaries are computed in this zone |
 | `AUTH_MODE` | `none` | Open on the LAN. Auth modes plug into `app/auth.py` later |
 | `SEED_SAMPLE_DATA` | `true` | Sample events for the current week; `false` removes them |
-| `CANVAS_ICS_URL` | empty | Canvas feed. Secret: contains a private token. Moves to Settings in Milestone 7 |
-| `HOMEWORK_MEMBER` | empty | Whose homework it is (a member's name). Replaced by the Student flag in Milestone 7 |
+| `CANVAS_ICS_URL` | empty | Legacy single Canvas feed. Moved once into Settings → Homework feeds for the first student at startup; remove it from `.env` afterwards |
+| `HOMEWORK_MEMBER` | empty | First run only: marks this member as a student |
 | `LOG_LEVEL` | `info` | |
 
 **Defaults for Settings** (a value saved in Settings wins over `.env` from then on):
@@ -119,8 +119,9 @@ Data conventions:
 ## Pages
 
 - **Calendar** (`/week`): the family week, full width, color-coded by person.
-- **Homework** (`/homework`): overdue, due today, and the coming week in three columns.
-  The Homework tab shows "N due" (red when something is overdue) from either page.
+- **Homework** (`/homework?student=<id>`): a tab per student in their color, each with
+  "N due" (due today plus overdue; red when something is overdue). Columns: Due today,
+  Coming up, Overdue. Opens on the first student.
 - **Settings** (⚙): family members and colors, parent PIN, Google Calendar, other
   calendars, update intervals. Parent-only once a PIN is set.
 
@@ -140,8 +141,11 @@ Data conventions:
 
 ## Homework (Canvas)
 
-The Canvas calendar feed is fetched at startup and every `CANVAS_REFRESH_MINUTES`
-(`app/sync/canvas.py`). What the feed contains and how it's handled:
+Mark students under Settings → Family, then add each one's Canvas calendar feed link under
+Settings → Homework feeds (Canvas: Calendar → Calendar Feed). A student can have more than
+one feed. The link is checked when added, then fetched at startup and every
+`CANVAS_REFRESH_MINUTES` (`app/sync/canvas.py`). What the feed contains and how it's
+handled:
 
 - Only assignments (`UID:event-assignment-*`) become homework; course calendar events
   (`event-calendar-event-*`) are skipped.
@@ -150,12 +154,17 @@ The Canvas calendar feed is fetched at startup and every `CANVAS_REFRESH_MINUTES
   (`#assignment_<id>`), so a UID change never loses a check mark.
 - Date-only items are due by end of day; timed items show "by 10:02 AM".
 - Check marks live in their own table (`homework_done`) and are never touched by a sync.
+  Items and check marks belong to a student, so two kids in the same class each have
+  their own.
 - Items that leave the feed are hidden, not deleted; if they come back, so does their state.
 - If a fetch or parse fails, the last good data stays and the panel says
   "Couldn't reach Canvas · showing data from 2 h ago". Tap that line to retry.
 - The feed has **no submission status**, so "overdue" means past due and not checked off
   on this screen.
-- The feed URL is never logged or stored outside `.env`; errors are redacted.
+- The feed URL is a secret: it's stored only in the database, never shown again in
+  Settings (only its host) and never logged; errors are redacted.
+- Removing a feed removes its assignments from the screen but keeps check marks, so
+  re-adding it restores them. Removing a student deletes their feeds and homework.
 
 Manual assignments: tap **+ Add** on the Homework page. They can be checked off and removed (×).
 Canvas items can only be checked off.

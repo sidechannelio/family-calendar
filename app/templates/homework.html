@@ -7,7 +7,8 @@
 
 <dialog id="add-homework" class="sheet">
   <form method="post" action="/homework" data-swap="homework">
-    <h2>Add assignment</h2>
+    <h2>Add assignment{% if student %} for {{ student.name }}{% endif %}</h2>
+    <input type="hidden" name="member" value="{{ student.id if student else '' }}">
     <label>What
       <input name="title" required maxlength="200" autocomplete="off" placeholder="Science poster">
     </label>
@@ -24,7 +25,7 @@
   </form>
 </dialog>
 
-<dialog id="completed-sheet" class="sheet sheet-tall" aria-labelledby="completed-title"{% if hw_member %} style="--c: {{ hw_member.color }}"{% endif %}>
+<dialog id="completed-sheet" class="sheet sheet-tall" aria-labelledby="completed-title"{% if student %} style="--c: {{ student.color }}"{% endif %}>
   <div class="sheet-head">
     <h2 id="completed-title">Completed assignments</h2>
     <button type="button" class="btn" data-close>Close</button>

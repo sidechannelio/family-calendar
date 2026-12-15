@@ -50,7 +50,7 @@
           <label class="check"><input type="checkbox" name="student" value="1"{% if p.is_student %} checked{% endif %}> Student</label>
           <button class="btn">Save</button>
         </form>
-        <form method="post" action="/settings/members/{{ p.id }}/delete" onsubmit="return confirm('Remove {{ p.name }}? Their calendars and events will show as Family.')">
+        <form method="post" action="/settings/members/{{ p.id }}/delete" onsubmit="return confirm('Remove {{ p.name }}? Their calendars and events will show as Family.{% if p.is_student %} Their homework and homework feeds will be deleted.{% endif %}')">
           <button class="btn">Remove</button>
         </form>
       </li>
@@ -64,7 +64,7 @@
       <label class="check"><input type="checkbox" name="student" value="1"> Student</label>
       <button class="btn active">Add person</button>
     </form>
-    <p class="hint">Colors are used for each person's events unless a Google event has its own color. Students will get their own homework tab.</p>
+    <p class="hint">Colors are used for each person's events unless a Google event has its own color. Students get their own tab on the Homework page.</p>
   </section>
 
   <section class="card" id="parent">
@@ -86,6 +86,52 @@
       <form method="post" action="/settings/pin/clear" onsubmit="return confirm('Remove the parent PIN? Anyone at the screen will be able to change settings.')">
         <button class="btn">Remove PIN</button>
       </form>
+    {% endif %}
+  </section>
+
+  <section class="card" id="feeds">
+    <h2>Homework feeds</h2>
+    {{ notice('feeds') }}
+    <p class="hint">Each student's Canvas calendar feed fills their tab on the Homework page. In Canvas: Calendar → Calendar Feed, then copy the link. The link works like a password, so it's never shown here again.</p>
+    {% if feeds %}
+    <table class="calendars">
+      <thead><tr><th>Student</th><th>Feed</th><th>Source</th><th>Status</th><th></th></tr></thead>
+      <tbody>
+      {% for f in feeds %}
+        <tr>
+          <td><span class="swatch" style="--c: {{ f.member_color }}"></span>{{ f.member_name }}</td>
+          <td>{{ f.name }}</td>
+          <td>{{ f.source }}</td>
+          <td class="status">
+            {% if f.last_error %}<span class="error">{{ f.last_error }}</span><br>{% endif %}
+            {{ f.item_count or 0 }} assignments{% if f.updated %} · updated {{ f.updated }}{% endif %}
+          </td>
+          <td class="row-actions">
+            <form method="post" action="/settings/feeds/{{ f.id }}/refresh"><button class="btn">Refresh</button></form>
+            <form method="post" action="/settings/feeds/{{ f.id }}/delete" onsubmit="return confirm('Remove this feed? {{ f.member_name }}’s Canvas assignments will disappear until it’s added again (check marks are kept).')"><button class="btn">Remove</button></form>
+          </td>
+        </tr>
+      {% endfor %}
+      </tbody>
+    </table>
+    {% endif %}
+    {% set students = people | selectattr('is_student') | list %}
+    {% if students %}
+    <form method="post" action="/settings/feeds" class="add-ics">
+      <h3>Add a homework feed</h3>
+      <div class="field-row">
+        <label>Student
+          <select name="member" required>
+            {% for p in students %}<option value="{{ p.id }}">{{ p.name }}</option>{% endfor %}
+          </select>
+        </label>
+        <label>Name <input name="name" maxlength="80" placeholder="Canvas" autocomplete="off"></label>
+      </div>
+      <label>Canvas feed link <input name="url" type="url" inputmode="url" required placeholder="https://….instructure.com/feeds/calendars/user_….ics" autocomplete="off"></label>
+      <button class="btn active">Add feed</button>
+    </form>
+    {% else %}
+    <p>Mark someone as a <strong>Student</strong> under Family first.</p>
     {% endif %}
   </section>
 
