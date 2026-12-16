@@ -2,10 +2,20 @@
 {% block title %}Settings{% endblock %}
 {% macro notice(section) %}{% if message and message_at == section %}<p class="notice">{{ message }}</p>{% endif %}{% endmacro %}
 {% macro option_field(o) %}
-  <label class="opt">
+  {% if o.kind == 'bool' %}
+  <label class="opt opt-check">
+    {# The hidden 0 is sent when the box is unticked; a ticked box's 1 comes after it and wins. #}
+    <input type="hidden" name="{{ o.key }}" value="0">
+    <span class="opt-input"><input name="{{ o.key }}" type="checkbox" value="1"{% if values[o.key] %} checked{% endif %}> {{ o.label }}</span>
+    {% if o.hint %}<span class="hint">{{ o.hint }}</span>{% endif %}
+  </label>
+  {% else %}
+  <label class="opt{% if o.kind == 'time' %} opt-time{% endif %}">
     <span class="opt-label">{{ o.label }}</span>
     {% if o.kind == 'int' %}
       <span class="opt-input"><input name="{{ o.key }}" type="number" inputmode="numeric" min="0" max="1440" required value="{{ values[o.key] }}"> {{ o.unit }}</span>
+    {% elif o.kind == 'time' %}
+      <input name="{{ o.key }}" type="time" required value="{{ values[o.key] }}">
     {% elif o.kind == 'secret' %}
       <input name="{{ o.key }}" type="password" autocomplete="new-password" placeholder="{{ 'Saved (hidden)' if values[o.key] else 'Not set' }}">
     {% else %}
@@ -13,6 +23,7 @@
     {% endif %}
     {% if o.hint %}<span class="hint">{{ o.hint }}</span>{% endif %}
   </label>
+  {% endif %}
 {% endmacro %}
 {% macro options_form(section, groups) %}
   <form method="post" action="/settings/options" class="options">
@@ -273,6 +284,20 @@
     <h2>Updates and homework</h2>
     {{ notice('sync') }}
     {{ options_form('sync', ['sync', 'homework']) }}
+  </section>
+
+  <section class="card" id="screen">
+    <h2>Screen</h2>
+    <p class="hint">Only the wall display uses the on-screen keyboard, dimming and the off
+      schedule. Phones and laptops keep their own keyboard and never blank.</p>
+    <button type="button" class="switch" id="wall-display-switch" aria-pressed="false">
+      <span class="switch-track"><span class="switch-knob"></span></span>
+      <span>This screen is the wall display
+        <span class="switch-hint hint">Saved in this browser. Opening any page with <code>?kiosk=1</code> does the same.</span>
+      </span>
+    </button>
+    {{ notice('screen') }}
+    {{ options_form('screen', ['screen']) }}
   </section>
 
   <section class="card" id="server">

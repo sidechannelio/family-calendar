@@ -658,3 +658,72 @@ a.btn { text-decoration: none; display: inline-flex; align-items: center; gap: 8
   background: var(--s); margin-right: 6px; vertical-align: -2px;
 }
 .hw-day-detail .hw-list { margin-bottom: 12px; }
+
+/* ---------- Settings: screen ---------- */
+
+.opt-check .opt-input { font-weight: 650; }
+.opt-check input[type=checkbox] { width: 32px; height: 32px; min-height: 0; accent-color: var(--accent); }
+.opt-time input { width: 180px; }
+#screen .switch { margin: 4px 0 8px; text-align: left; }
+
+/* ---------- Wall display: night dimming and sleep (screen.js) ---------- */
+
+/* A plain black layer is cheaper on a Pi than filtering the whole page. Shown only by the
+   classes on <html>, so it's right before any script runs. */
+#screen-dim, #screen-sleep { display: none; position: fixed; inset: 0; background: #000; }
+#screen-dim { z-index: 1000; opacity: var(--dim, 0.6); pointer-events: none; }
+html.dimmed #screen-dim { display: block; }
+/* Open sheets sit above the page in the browser's top layer, so dim them directly. */
+html.dimmed dialog[open] { filter: brightness(calc(1 - var(--dim, 0.6))); }
+#screen-sleep { z-index: 1001; cursor: none; }
+html.sleeping, html.sleeping body { background: #000; }
+html.sleeping #screen-sleep { display: block; }
+
+/* ---------- On-screen keyboard (keyboard.js, wall display only) ---------- */
+
+#osk {
+  --kb-h: 380px;
+  display: none;
+  position: fixed;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  z-index: 900;
+  height: var(--kb-h);
+  padding: 10px 16px 14px;
+  background: #D9D4CC;
+  border-top: 2px solid #C9C3B9;
+  flex-direction: column;
+  gap: 8px;
+  user-select: none;
+  touch-action: manipulation;
+}
+#osk.open { display: flex; }
+.osk-row { flex: 1; display: flex; justify-content: center; gap: 8px; }
+.osk-key {
+  flex: 1 1 0;
+  max-width: 130px;
+  border: 0;
+  border-radius: 10px;
+  background: var(--surface);
+  color: var(--text);
+  font: inherit;
+  font-size: 1.6rem;
+  font-weight: 600;
+  cursor: pointer;
+}
+.osk-key:active { background: var(--line); }
+.osk-back, .osk-shift, .osk-symbols, .osk-letters, .osk-hide { background: #EEEAE4; font-size: 1.3rem; }
+.osk-enter { flex-grow: 1.8; max-width: 240px; background: var(--accent); color: #fff; font-size: 1.3rem; }
+.osk-space { flex-grow: 5; max-width: 640px; }
+.osk-shift[aria-pressed=true] { background: var(--accent); color: #fff; }
+.osk-digits .osk-row { flex: 1; }
+.osk-digits .osk-key { max-width: 200px; }
+/* The digit pad is narrow; keep it centered and leave Hide on its own row. */
+.osk-digits .osk-row:last-child .osk-key { max-width: 300px; }
+
+/* Room for the keyboard: sheets move to the top and shrink; pages get space to scroll. */
+html.kb-open dialog[open] { margin-top: 16px; max-height: calc(100vh - 380px - 32px); }
+html.kb-open .settings { padding-bottom: 400px; }
+/* Dimmed sheets stay bright while someone types in them. */
+html.dimmed dialog[open]:has(#osk.open) { filter: none; }

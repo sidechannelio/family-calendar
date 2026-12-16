@@ -14,7 +14,8 @@
     if (clock) clock.textContent = timeFmt.format(now);
     // Reload when the day rolls over (moves "today") or periodically for new data,
     // but not while someone is filling in a form.
-    var busy = document.querySelector("dialog[open]");
+    var busy = document.querySelector("dialog[open]") ||
+      (document.activeElement && document.activeElement.matches("input, select, textarea"));
     if (!busy && (dayFmt.format(now) !== loadedDay || Date.now() - loadedAt > RELOAD_MS)) {
       window.location.reload();
     }

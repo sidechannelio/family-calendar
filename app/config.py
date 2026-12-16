@@ -25,6 +25,7 @@ PALETTE = {
 }
 
 _HEX = re.compile(r"^#[0-9a-fA-F]{6}$")
+_CLOCK = re.compile(r"^([01][0-9]|2[0-3]):[0-5][0-9]$")
 
 
 @dataclass(frozen=True)
@@ -70,6 +71,15 @@ class Settings(BaseSettings):
     google_refresh_minutes: int = Field(5, ge=1)
     ics_refresh_minutes: int = Field(30, ge=5)
     parent_unlock_minutes: int = Field(5, ge=1, le=60)
+    # Wall display: dim at night, blank the screen while everyone sleeps (tap to wake).
+    dim_enabled: bool = False
+    dim_start: str = "21:00"
+    dim_end: str = "06:30"
+    dim_brightness: int = Field(40, ge=10, le=90)
+    sleep_enabled: bool = False
+    sleep_start: str = "23:00"
+    sleep_end: str = "06:00"
+    wake_minutes: int = Field(5, ge=1, le=120)
     log_level: str = "info"
 
     @property
@@ -80,6 +90,13 @@ class Settings(BaseSettings):
     @classmethod
     def _valid_tz(cls, v: str) -> str:
         ZoneInfo(v)
+        return v
+
+    @field_validator("dim_start", "dim_end", "sleep_start", "sleep_end")
+    @classmethod
+    def _valid_clock(cls, v: str) -> str:
+        if not _CLOCK.match(v):
+            raise ValueError("use a time like 21:30")
         return v
 
     @field_validator("family_members")

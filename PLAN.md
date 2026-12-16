@@ -11,8 +11,8 @@
 | 7 | Students and homework feeds: Canvas feeds per student in Settings; per-student homework tabs | Done |
 | 8 | Homework review: overdue statuses, parent approval, parent review queue | Done |
 | 9 | Month view (calendar and homework); hide declined invites | Done |
-| 10 | Touch input and screen schedule: in-page keyboard, night dimming, sleep schedule | Next |
-| 11 | Household: shopping list, to-dos, recurring chores, meal planner | |
+| 10 | Touch input and screen schedule: in-page keyboard, night dimming, sleep schedule | Done |
+| 11 | Household: shopping list, to-dos, recurring chores, meal planner | Next |
 | 12 | Screensaver: today's schedule, today's meals, 3-day weather, quote or riddle of the day | |
 | 13 | Kiosk: Pi 3 setup script (autostart, hidden cursor, power-loss recovery) | |
 | 14 | Deploy and harden: Arcane stack on homeserver, Cloudflare Access, DB backups | |
@@ -85,7 +85,15 @@
   start need it; the Google callback relies on its single-use state instead.
 - Static CSS/JS links carry a `?v=<mtime>` so screens pick up updates instead of cached
   files.
-- On-screen keyboard will be built into the page, not an OS keyboard.
+- On-screen keyboard is built into the page, not an OS keyboard (`app/static/keyboard.js`).
+- Keyboard, dimming and sleep run only in the browser marked as the wall display
+  (localStorage `wallDisplay`, set by the Settings switch or `?kiosk=1`), so phones and
+  laptops keep their own keyboards and never blank. M13's kiosk launch should open
+  `/?kiosk=1`.
+- Dimming is a black overlay (cheap on a Pi), not a CSS filter on the page; open sheets get
+  a brightness filter because they sit above it in the top layer.
+- Screen schedule options live in Settings → Screen (`app_settings`), shared by every wall
+  display.
 - Homework identity is the Canvas assignment id from the item URL, not the raw UID, because
   overrides change the UID (see README). Falls back to the UID if a URL has no id.
 - Homework page: a tab per student (their color, "N due" badge); columns Due today,
@@ -117,7 +125,9 @@
 
 ## Open items
 
-- Add-assignment form uses normal inputs; the in-page keyboard (M10) will attach to them.
+- The keyboard is English QWERTY only; no long-press accents or emoji.
+- Dimming is software only (a black layer); M13 could drive the Pi display's real
+  backlight instead.
 - Canvas feed has no submission status: on first sync, a month of past items show as
   overdue until checked off (limited to HOMEWORK_OVERDUE_DAYS).
 - Homework month view is read-only (tap a day to see statuses); check-offs happen in List.

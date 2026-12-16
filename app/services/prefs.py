@@ -19,7 +19,7 @@ from app.config import Settings
 class Option:
     key: str
     label: str
-    kind: str  # "int" | "text" | "secret"
+    kind: str  # "int" | "text" | "secret" | "bool" | "time"
     group: str
     hint: str = ""
     unit: str = ""
@@ -41,6 +41,17 @@ OPTIONS = [
            unit="days"),
     Option("parent_unlock_minutes", "Relock parent mode after", "int", "parent",
            "Counted from the last parent action.", unit="minutes"),
+    Option("dim_enabled", "Dim the screen at night", "bool", "screen"),
+    Option("dim_start", "Dim from", "time", "screen"),
+    Option("dim_end", "until", "time", "screen"),
+    Option("dim_brightness", "Brightness while dimmed", "int", "screen",
+           "10 (very dark) to 90.", unit="%"),
+    Option("sleep_enabled", "Turn the screen off at night", "bool", "screen",
+           "Blank screen; tap it to wake. Overrides dimming."),
+    Option("sleep_start", "Off from", "time", "screen"),
+    Option("sleep_end", "until", "time", "screen"),
+    Option("wake_minutes", "After a tap, stay on for", "int", "screen",
+           "Counted from the last touch.", unit="minutes"),
 ]
 KEYS = {o.key: o for o in OPTIONS}
 
@@ -110,6 +121,8 @@ def display_values(settings: Settings) -> dict[str, str | bool]:
         value = getattr(settings, option.key)
         if isinstance(value, SecretStr):
             values[option.key] = bool(value.get_secret_value())
+        elif isinstance(value, bool):
+            values[option.key] = value
         else:
             values[option.key] = str(value)
     return values

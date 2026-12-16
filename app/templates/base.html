@@ -7,8 +7,15 @@
   <link rel="icon" type="image/png" sizes="120x120" href="{{ url_for('static', path='img/family_calendar.png') }}">
   <link rel="icon" sizes="32x32" href="/favicon.ico">
   <link rel="stylesheet" href="{{ asset('app.css') }}">
+  {# Wall display only: go dark before the first paint if the screen was asleep or dimmed
+     (pages reload every few minutes, including at night). screen.js keeps it current. #}
+  <script>try{var r=document.documentElement;if(localStorage.getItem("wallDisplay")==="1"){r.classList.add("wall");var st=sessionStorage.getItem("screenState");if(st)r.classList.add(st)}}catch(e){}</script>
 </head>
-<body data-timezone="{{ timezone }}">
+{% set cfg = request.app.state.settings %}
+<body data-timezone="{{ timezone }}" data-screen='{{ {
+  "dim": [cfg.dim_start, cfg.dim_end, cfg.dim_brightness] if cfg.dim_enabled else None,
+  "sleep": [cfg.sleep_start, cfg.sleep_end] if cfg.sleep_enabled else None,
+  "wakeMinutes": cfg.wake_minutes} | tojson }}'>
   {% block topbar %}
   <header class="topbar">
     <div class="now">
@@ -23,6 +30,10 @@
   {% endblock %}
   {% block body %}{% endblock %}
   {% block pin_sheet %}{% include "partials/pin_sheet.html" %}{% endblock %}
+  <div id="screen-dim" aria-hidden="true"></div>
+  <div id="screen-sleep" role="button" tabindex="-1" aria-label="Screen off. Tap to wake."></div>
   <script src="{{ asset('app.js') }}" defer></script>
+  <script src="{{ asset('keyboard.js') }}" defer></script>
+  <script src="{{ asset('screen.js') }}" defer></script>
 </body>
 </html>

@@ -69,6 +69,8 @@ for those and holds the server-level options that can't be changed from the scre
 | `HOMEWORK_OVERDUE_DAYS` | `7` | Updates and homework: unchecked items due within this many past days show as overdue |
 | `HOMEWORK_UPCOMING_DAYS` | `7` | Updates and homework |
 | `PARENT_UNLOCK_MINUTES` | `5` | Parent PIN: relock after this long without a parent action |
+| `DIM_ENABLED`, `DIM_START`, `DIM_END`, `DIM_BRIGHTNESS` | `false`, `21:00`, `06:30`, `40` | Screen: night dimming (brightness in %) |
+| `SLEEP_ENABLED`, `SLEEP_START`, `SLEEP_END`, `WAKE_MINUTES` | `false`, `23:00`, `06:00`, `5` | Screen: blank the screen; a tap wakes it for this many minutes |
 
 `.env` and `data/` are git-ignored. Secrets are never logged (`SecretStr`).
 
@@ -138,8 +140,6 @@ Data conventions:
   for `PARENT_UNLOCK_MINUTES` after the last parent action, and tapping **Parent** locks it
   right away. Each browser (kiosk, phone, laptop) unlocks separately. Opening a
   parent-only page (Settings, Homework review) while locked shows the PIN pad and then
-  continues to that page. Opening a
-  parent-only page (Settings, Homework review) while locked shows the PIN pad and then
   continues to that page.
 - Stored as a salted scrypt hash in the database. Five wrong tries lock the pad for a
   minute. Unlocked screens are held in memory, so a server restart relocks them all, and
@@ -147,6 +147,24 @@ Data conventions:
 - Forgot the PIN? On the server:
   `docker compose exec calendar python -m app.cli clear-pin` (or `uv run python -m app.cli
   clear-pin` locally), then set a new one in Settings. `set-pin` sets one directly.
+
+## Wall display
+
+The kiosk screen has no keyboard, so a few things run only on the browser marked as the
+wall display: Settings → Screen → **This screen is the wall display**, or open any page
+with `?kiosk=1` (`?kiosk=0` turns it off). The choice is kept in that browser's
+localStorage; phones and laptops are never affected.
+
+- **On-screen keyboard** (`app/static/keyboard.js`): tapping a text field opens a keyboard
+  at the bottom of the screen (letters, `?123` symbols, a digit pad for number and PIN
+  fields; `/` and `.com` on link fields). Enter submits the form, ⌨▾ hides it. Inside a
+  sheet it moves into the sheet, since an open sheet blocks the rest of the page. The
+  field's `inputmode` is set to `none` so no OS keyboard appears on top.
+- **Night dimming** and **screen off** (`app/static/screen.js`), set in Settings → Screen:
+  dimming lays a black layer over the page; "off" blanks it until tapped. A tap only wakes
+  the screen (it doesn't press what's underneath) and keeps it on for `WAKE_MINUTES` after
+  the last touch. Open sheets are closed when it goes dark. The page's periodic reload
+  doesn't wake it: the state is applied before the first paint.
 
 ## Homework (Canvas)
 
