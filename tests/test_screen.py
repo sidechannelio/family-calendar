@@ -60,3 +60,21 @@ def test_pages_load_the_keyboard_and_screen_scripts(client):
         assert client.get(src).status_code == 200
     assert 'id="screen-sleep"' in page and 'id="screen-dim"' in page
     assert 'id="wall-display-switch"' in client.get("/settings").text
+
+
+def test_theme_defaults_to_light_and_is_saved_in_settings(client):
+    assert '<html lang="en" data-theme="light">' in client.get("/week").text
+    r = client.post("/settings/options", data={"section": "appearance", "theme": "dark"},
+                    follow_redirects=False)
+    assert "msg=Saved" in r.headers["location"] and "at=appearance" in r.headers["location"]
+    for path in ("/week", "/settings", "/homework"):
+        assert 'data-theme="dark"' in client.get(path).text
+    page = client.get("/settings").text
+    assert 'name="theme" value="dark" checked' in page
+
+
+def test_unknown_theme_is_rejected(client):
+    r = client.post("/settings/options", data={"section": "appearance", "theme": "neon"},
+                    follow_redirects=False)
+    assert "msg=Saved" not in r.headers["location"]
+    assert 'data-theme="light"' in client.get("/week").text

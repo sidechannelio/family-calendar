@@ -2,7 +2,7 @@
 {% set q = "&member=" ~ member if member else "" %}
 <div id="chores" class="chores">
   <nav class="person-filter" aria-label="Whose chores">
-    <a class="person-chip{% if not member %} active{% endif %}" href="/household/chores?start={{ first.isoformat() }}" style="--c: #1F2328">Everyone</a>
+    <a class="person-chip{% if not member %} active{% endif %}" href="/household/chores?start={{ first.isoformat() }}" style="--c: var(--accent); --ink: var(--accent-ink)">Everyone</a>
     {% for m in members %}
     <a class="person-chip{% if member == m.id %} active{% endif %}" href="/household/chores?start={{ first.isoformat() }}&member={{ m.id }}" style="--c: {{ m.color }}; --ink: {{ m.ink }}">{{ m.name }}</a>
     {% endfor %}

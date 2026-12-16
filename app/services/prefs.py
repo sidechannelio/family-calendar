@@ -19,13 +19,17 @@ from app.config import Settings
 class Option:
     key: str
     label: str
-    kind: str  # "int" | "text" | "secret" | "bool" | "time"
+    kind: str  # "int" | "text" | "secret" | "bool" | "time" | "choice"
     group: str
     hint: str = ""
     unit: str = ""
+    choices: tuple[tuple[str, str], ...] = ()  # (value, label) for "choice"
 
 
 OPTIONS = [
+    Option("theme", "Theme", "choice", "appearance",
+           "Match each device uses the light or dark setting of the screen, phone or laptop.",
+           choices=(("light", "Light"), ("dark", "Dark"), ("system", "Match each device"))),
     Option("google_client_id", "Client ID", "text", "google"),
     Option("google_client_secret", "Client secret", "secret", "google",
            "Stored on the server and never shown again. Leave blank to keep the current one."),

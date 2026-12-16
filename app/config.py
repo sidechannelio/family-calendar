@@ -82,6 +82,7 @@ class Settings(BaseSettings):
     wake_minutes: int = Field(5, ge=1, le=120)
     screensaver_enabled: bool = True
     screensaver_minutes: int = Field(10, ge=1, le=240)
+    theme: Literal["light", "dark", "system"] = "light"
     log_level: str = "info"
 
     @property

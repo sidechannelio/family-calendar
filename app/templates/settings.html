@@ -10,19 +10,26 @@
     {% if o.hint %}<span class="hint">{{ o.hint }}</span>{% endif %}
   </label>
   {% else %}
-  <label class="opt{% if o.kind == 'time' %} opt-time{% endif %}">
+  {% set tag = 'div' if o.kind == 'choice' else 'label' %}
+  <{{ tag }} class="opt{% if o.kind == 'time' %} opt-time{% endif %}"{% if o.kind == 'choice' %} role="radiogroup" aria-label="{{ o.label }}"{% endif %}>
     <span class="opt-label">{{ o.label }}</span>
     {% if o.kind == 'int' %}
       <span class="opt-input"><input name="{{ o.key }}" type="number" inputmode="numeric" min="0" max="1440" required value="{{ values[o.key] }}"> {{ o.unit }}</span>
     {% elif o.kind == 'time' %}
       <input name="{{ o.key }}" type="time" required value="{{ values[o.key] }}">
+    {% elif o.kind == 'choice' %}
+      <span class="segmented">
+        {% for value, label in o.choices %}
+        <label><input type="radio" name="{{ o.key }}" value="{{ value }}"{% if values[o.key] == value %} checked{% endif %}><span>{{ label }}</span></label>
+        {% endfor %}
+      </span>
     {% elif o.kind == 'secret' %}
       <input name="{{ o.key }}" type="password" autocomplete="new-password" placeholder="{{ 'Saved (hidden)' if values[o.key] else 'Not set' }}">
     {% else %}
       <input name="{{ o.key }}" type="text" autocomplete="off" spellcheck="false" value="{{ values[o.key] }}">
     {% endif %}
     {% if o.hint %}<span class="hint">{{ o.hint }}</span>{% endif %}
-  </label>
+  </{{ tag }}>
   {% endif %}
 {% endmacro %}
 {% macro options_form(section, groups) %}
@@ -284,6 +291,12 @@
     <h2>Updates and homework</h2>
     {{ notice('sync') }}
     {{ options_form('sync', ['sync', 'homework']) }}
+  </section>
+
+  <section class="card" id="appearance">
+    <h2>Appearance</h2>
+    {{ notice('appearance') }}
+    {{ options_form('appearance', ['appearance']) }}
   </section>
 
   <section class="card" id="screen">

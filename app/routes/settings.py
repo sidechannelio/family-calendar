@@ -492,5 +492,5 @@ def _back(message: str, section: str = "") -> RedirectResponse:
                             status_code=303)
 
 
-SECTIONS = ("members", "parent", "feeds", "google", "calendars", "sync", "screen",
-            "screensaver")
+SECTIONS = ("members", "parent", "feeds", "google", "calendars", "sync", "appearance",
+            "screen", "screensaver")
