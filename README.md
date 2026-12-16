@@ -86,6 +86,18 @@ The image runs as a non-root user, has a built-in health check, and the compose 
 it at 256 MB / half a CPU so it sits quietly next to Jellyfin on homeserver. Data lives in
 the `calendar-data` volume.
 
+### Published image (GitHub Actions → GHCR → Arcane)
+
+`.github/workflows/image.yml` runs ruff and the tests, then builds the image and pushes it
+to `ghcr.io/sidechannelio/family-calendar`: `:latest` and `:sha-<commit>` on every push to
+`main`, `:1.2.3` and `:1.2` for a `v1.2.3` tag. Pull requests are tested and built but not
+published.
+
+On the server, `deploy/compose.yaml` runs that image without building. In Arcane: new
+project, paste `deploy/compose.yaml`, put the `.env` values in the project's `.env`, deploy.
+To update, pull and redeploy the project. If the package on GitHub is private, add a GHCR
+registry in Arcane (GitHub username + a token with `read:packages`).
+
 ## Layout
 
 ```

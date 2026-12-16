@@ -1,0 +1,29 @@
+# For Arcane (or any server): runs the published image, no build. Paste this into a new
+# Arcane project, and put the .env values (see .env.example) in the project's .env.
+# The repo-root compose.yaml is for building locally instead.
+services:
+  calendar:
+    image: ghcr.io/sidechannelio/family-calendar:latest
+    container_name: family-calendar
+    restart: unless-stopped
+    env_file:
+      - path: .env
+        required: false
+    environment:
+      DATA_DIR: /data
+      TZ: America/New_York
+    ports:
+      - "8765:8765"
+    volumes:
+      - calendar-data:/data
+    # Shares the home server with Jellyfin etc.; this app idles well under 100 MB.
+    mem_limit: 256m
+    cpus: 0.5
+    logging:
+      driver: json-file
+      options:
+        max-size: "5m"
+        max-file: "3"
+
+volumes:
+  calendar-data:
