@@ -1,0 +1,26 @@
+<div id="shopping" class="hh-scroll" style="--c: #6B7280">
+  {% if to_buy %}
+  <ul class="hw-list">
+    {% for item in to_buy %}
+    <li class="hw-item"><button class="hw-row" data-post="/household/shopping/{{ item.id }}/toggle" aria-pressed="false">
+      <span class="hw-box" aria-hidden="true"></span><span class="hw-text"><span class="hw-title">{{ item.name }}</span></span>
+    </button></li>
+    {% endfor %}
+  </ul>
+  {% else %}
+  <p class="hw-none">Nothing to buy.</p>
+  {% endif %}
+  {% if bought %}
+  <div class="hh-subhead">
+    <h3 class="hw-day">In the cart · {{ bought | length }}</h3>
+    <button class="btn btn-small" data-post="/household/shopping/clear">Clear checked</button>
+  </div>
+  <ul class="hw-list">
+    {% for item in bought %}
+    <li class="hw-item done"><button class="hw-row" data-post="/household/shopping/{{ item.id }}/toggle" aria-pressed="true">
+      <span class="hw-box" aria-hidden="true">&#10003;</span><span class="hw-text"><span class="hw-title">{{ item.name }}</span></span>
+    </button></li>
+    {% endfor %}
+  </ul>
+  {% endif %}
+</div>

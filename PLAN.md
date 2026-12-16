@@ -12,8 +12,8 @@
 | 8 | Homework review: overdue statuses, parent approval, parent review queue | Done |
 | 9 | Month view (calendar and homework); hide declined invites | Done |
 | 10 | Touch input and screen schedule: in-page keyboard, night dimming, sleep schedule | Done |
-| 11 | Household: shopping list, to-dos, recurring chores, meal planner | Next |
-| 12 | Screensaver: today's schedule, today's meals, 3-day weather, quote or riddle of the day | |
+| 11 | Household: shopping list, to-dos, recurring chores, meal planner | Done |
+| 12 | Screensaver: today's schedule, today's meals, 3-day weather, quote or riddle of the day | Next |
 | 13 | Kiosk: Pi 3 setup script (autostart, hidden cursor, power-loss recovery) | |
 | 14 | Deploy and harden: Arcane stack on homeserver, Cloudflare Access, DB backups | |
 
@@ -115,6 +115,14 @@
 - Declined invites (Google only): hidden when the attendee that is the connected account,
   or Google's `self` attendee (the calendar's owner), has declined. Stored as
   `google_events.declined`; .ics calendars aren't filtered.
+- Household is one top tab with three pages (Lists, Chores, Meals) rather than a tab
+  each, to keep the top bar readable. Anyone can use it; chores are added and deleted
+  only in parent mode, so nobody deletes their own chores.
+- Chore check marks are stored per chore and day (`chore_checks`); a weekly chore's mark
+  is keyed by the week's Sunday. Days are Sunday = 0 to match the Sunday-first week.
+- Quick-add forms (`data-quick-add`, the shopping box) empty as soon as they're sent and
+  stay focused, so several items can be added in a row; the on-screen keyboard's Enter
+  doesn't close for them.
 - Two-way edits target Google's instance id for a single occurrence and the recurring
   master only when "Every event in the series" is chosen explicitly.
 - Google API is called over plain HTTPS (`app/google/`), no Google client libraries.
@@ -125,6 +133,9 @@
 
 ## Open items
 
+- Chores can't be edited, only deleted and re-added (which loses their check marks), and
+  can't be reordered. To-dos can't be edited either.
+- Meals are per week only; there's no list of saved recipes to reuse.
 - The keyboard is English QWERTY only; no long-press accents or emoji.
 - Dimming is software only (a black layer); M13 could drive the Pi display's real
   backlight instead.

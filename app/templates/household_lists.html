@@ -1,0 +1,45 @@
+{% extends "base.html" %}
+{% block title %}Lists{% endblock %}
+{% block page_controls %}{% include "partials/household_nav.html" %}{% endblock %}
+{% block body %}
+<main class="household-main hh-lists">
+  <section class="hh-card">
+    <h2 class="hh-title">Shopping</h2>
+    {# Stays on the page while the list below is swapped, so you can keep adding. #}
+    <form class="quick-add" method="post" action="/household/shopping" data-swap="shopping" data-quick-add>
+      <input name="text" maxlength="500" autocomplete="off" placeholder="Add items (milk, eggs…)" aria-label="Add to the shopping list">
+      <button type="submit" class="btn active">Add</button>
+    </form>
+    {% include "partials/shopping.html" %}
+  </section>
+  <section class="hh-card">
+    <div class="hh-head">
+      <h2 class="hh-title">To-dos</h2>
+      <button class="btn active" data-open="add-todo">+ Add</button>
+    </div>
+    {% include "partials/todos.html" %}
+  </section>
+</main>
+
+<dialog id="add-todo" class="sheet">
+  <form method="post" action="/household/todos" data-swap="todos">
+    <h2>Add a to-do</h2>
+    <label>What
+      <input name="title" required maxlength="200" autocomplete="off" placeholder="Call the plumber">
+    </label>
+    <label>Who <span class="optional">(optional)</span>
+      <select name="member">
+        <option value="">Anyone</option>
+        {% for m in members %}<option value="{{ m.id }}">{{ m.name }}</option>{% endfor %}
+      </select>
+    </label>
+    <label>By <span class="optional">(optional)</span>
+      <input name="due_date" type="date">
+    </label>
+    <div class="sheet-actions">
+      <button type="button" class="btn" data-close>Cancel</button>
+      <button type="submit" class="btn active">Add</button>
+    </div>
+  </form>
+</dialog>
+{% endblock %}

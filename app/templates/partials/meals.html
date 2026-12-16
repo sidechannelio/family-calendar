@@ -1,0 +1,24 @@
+{# The week's meals: a row per meal, a column per day. Tap a cell to plan or change it. #}
+<div id="meals" class="meals">
+  <div class="hh-subhead">
+    <p class="hw-none" role="status">{{ notice }}</p>
+    <button class="btn" data-post="/household/meals/shop-week?start={{ first.isoformat() }}">Add {{ "the rest of this week's" if is_current_week else "this week's" }} ingredients to shopping</button>
+  </div>
+  <div class="meal-grid">
+    <span></span>
+    {% for d in days %}<span class="chore-day{% if d == today %} today{% endif %}">{{ d.strftime('%a') }} <b>{{ d.day }}</b></span>{% endfor %}
+    {% for slot in slots %}
+    <span class="meal-slot">{{ slot | capitalize }}</span>
+    {% for d in days %}
+    {% set meal = meals.get((d, slot)) %}
+    <button class="meal-cell{% if meal %} planned{% endif %}{% if d == today %} today{% endif %}" data-open="meal-sheet" data-load="/household/meals/edit?day={{ d.isoformat() }}&slot={{ slot }}"
+            aria-label="{{ slot | capitalize }}, {{ d.strftime('%A') }}{% if meal %}: {{ meal.title }}{% endif %}">
+      {% if meal %}
+      <span class="meal-title">{{ meal.title }}</span>
+      {% if meal.ingredients %}<span class="hw-meta">{{ meal.ingredients | length }} ingredient{{ '' if meal.ingredients | length == 1 else 's' }}</span>{% endif %}
+      {% else %}<span class="meal-add" aria-hidden="true">+</span>{% endif %}
+    </button>
+    {% endfor %}
+    {% endfor %}
+  </div>
+</div>

@@ -49,10 +49,10 @@
         var old = fresh.id && document.getElementById(fresh.id);
         if (!old) return;
         // Keep every scrolled list where the finger left it.
-        var oldScrollers = [old].concat(Array.prototype.slice.call(old.querySelectorAll(".hw-section, .completed")));
+        var oldScrollers = [old].concat(Array.prototype.slice.call(old.querySelectorAll(".hw-section, .completed, .hh-scroll, .chore-grid")));
         var tops = oldScrollers.map(function (el) { return el.scrollTop; });
         old.replaceWith(fresh);
-        var freshScrollers = [fresh].concat(Array.prototype.slice.call(fresh.querySelectorAll(".hw-section, .completed")));
+        var freshScrollers = [fresh].concat(Array.prototype.slice.call(fresh.querySelectorAll(".hw-section, .completed, .hh-scroll, .chore-grid")));
         freshScrollers.forEach(function (el, i) { if (tops[i]) el.scrollTop = tops[i]; });
       });
     });
@@ -111,14 +111,22 @@
     e.preventDefault();
     var dlg = form.closest("dialog");
     var submit = form.querySelector("[type=submit]");
-    if (submit) submit.disabled = true;
-    postAndSwap(form.action, new FormData(form)).then(function () {
+    var body = new FormData(form);
+    // Quick-add forms empty right away and stay usable, so the next item can be typed
+    // while this one is saved; on failure the text comes back if nothing else was typed.
+    var quick = form.hasAttribute("data-quick-add");
+    var field = quick && form.querySelector("input");
+    var sent = field && field.value;
+    if (quick) form.reset();
+    else if (submit) submit.disabled = true;
+    postAndSwap(form.action, body).then(function () {
       // If the form itself was swapped out, the server sent it back (e.g. with an error
       // message), so keep the sheet open; otherwise the action is done.
       if (document.body.contains(form) && dlg) dlg.close();
       if (submit) submit.disabled = false;
     }).catch(function () {
       form.classList.add("failed");
+      if (field && !field.value) field.value = sent;
       if (submit) submit.disabled = false;
     });
   });

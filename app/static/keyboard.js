@@ -29,7 +29,9 @@
   var shift = false;
 
   function eligible(el) {
-    if (!el || el.tagName !== "INPUT" || el.readOnly || el.disabled) return false;
+    if (!el || el.readOnly || el.disabled) return false;
+    if (el.tagName === "TEXTAREA") return true;
+    if (el.tagName !== "INPUT") return false;
     if (el.classList.contains("pin-display")) return false; // has its own number pad
     return TEXT_TYPES.indexOf(el.type) !== -1;
   }
@@ -124,7 +126,10 @@
       case "{hide}": target.blur(); return;
       case "{space}": insert(" "); break;
       case "{enter}": {
+        if (target.tagName === "TEXTAREA") { insert("\n"); return; }
         var form = target.form;
+        // Quick add: submit and stay in the field for the next item.
+        if (form && form.hasAttribute("data-quick-add")) { form.requestSubmit(); return; }
         var field = target;
         field.blur();
         if (form) form.requestSubmit();

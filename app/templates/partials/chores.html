@@ -1,0 +1,52 @@
+{# Chore chart for one week: a box on each day a chore is due; weekly chores get one box. #}
+{% set q = "&member=" ~ member if member else "" %}
+<div id="chores" class="chores">
+  <nav class="person-filter" aria-label="Whose chores">
+    <a class="person-chip{% if not member %} active{% endif %}" href="/household/chores?start={{ first.isoformat() }}" style="--c: #1F2328">Everyone</a>
+    {% for m in members %}
+    <a class="person-chip{% if member == m.id %} active{% endif %}" href="/household/chores?start={{ first.isoformat() }}&member={{ m.id }}" style="--c: {{ m.color }}; --ink: {{ m.ink }}">{{ m.name }}</a>
+    {% endfor %}
+  </nav>
+  {% if rows %}
+  <div class="chore-grid" role="table" aria-label="Chores for {{ range_label }}">
+    <div class="chore-head" role="row">
+      <span role="columnheader"></span>
+      {% for d in days %}<span role="columnheader" class="chore-day{% if d == today %} today{% endif %}">{{ d.strftime('%a') }} <b>{{ d.day }}</b></span>{% endfor %}
+    </div>
+    {% for row in rows %}
+    {% set c = row.chore %}
+    <div class="chore-row" role="row" style="--c: {{ c.member.color if c.member else '#6B7280' }}; --ink: {{ c.member.ink if c.member else '#FFFFFF' }}">
+      <span class="chore-name" role="rowheader">
+        <span class="hw-title">{{ c.title }}</span>
+        <span class="hw-meta">{{ c.member.name if c.member else 'Anyone' }} · {{ c.label }}</span>
+      </span>
+      {% if c.schedule == 'weekly' %}
+      {% set day = today if today <= days[-1] else days[-1] %}
+      <span class="chore-week" role="cell">
+        {% if days[0] <= today %}
+        <button class="chore-box wide{% if row.week_done %} done{% endif %}" data-post="/household/chores/{{ c.id }}/check?day={{ day.isoformat() }}{{ q }}" aria-pressed="{{ 'true' if row.week_done else 'false' }}" aria-label="{{ c.title }} this week">
+          {% if row.week_done %}&#10003; Done this week{% else %}Any day this week{% endif %}
+        </button>
+        {% else %}<span class="chore-box wide future">Any day this week</span>{% endif %}
+      </span>
+      {% else %}
+      {% for d in days %}
+      {% set state = row.cells[loop.index0] %}
+      <span class="chore-cell{% if d == today %} today{% endif %}" role="cell">
+        {% if state is none %}
+        {% elif d > today %}<span class="chore-box future" aria-label="{{ c.title }}, {{ d.strftime('%A') }}"></span>
+        {% else %}
+        <button class="chore-box{% if state %} done{% endif %}" data-post="/household/chores/{{ c.id }}/check?day={{ d.isoformat() }}{{ q }}" aria-pressed="{{ 'true' if state else 'false' }}" aria-label="{{ c.title }}, {{ d.strftime('%A') }}">{% if state %}&#10003;{% endif %}</button>
+        {% endif %}
+      </span>
+      {% endfor %}
+      {% endif %}
+    </div>
+    {% endfor %}
+  </div>
+  {% elif any_chores %}
+  <p class="hw-none">No chores for this person.</p>
+  {% else %}
+  <p class="hw-none">No chores yet. A parent can add them under <a href="/household/chores/manage">Manage chores</a>.</p>
+  {% endif %}
+</div>

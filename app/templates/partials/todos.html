@@ -1,0 +1,32 @@
+{% macro due_label(t) -%}
+  {%- if t.due_date is none -%}
+  {%- elif t.due_date < today and not t.done -%}<span class="overdue">Overdue · {{ t.due_date.strftime('%a %b') }} {{ t.due_date.day }}</span>
+  {%- elif t.due_date == today -%}Today
+  {%- elif (t.due_date - today).days == 1 -%}Tomorrow
+  {%- else -%}{{ t.due_date.strftime('%a %b') }} {{ t.due_date.day }}
+  {%- endif -%}
+{%- endmacro %}
+{% macro row(t) %}
+<li class="hw-item{% if t.done %} done{% endif %}" style="--c: {{ t.member.color if t.member else '#6B7280' }}">
+  <button class="hw-row" data-post="/household/todos/{{ t.id }}/toggle" aria-pressed="{{ 'true' if t.done else 'false' }}">
+    <span class="hw-box" aria-hidden="true">{% if t.done %}&#10003;{% endif %}</span>
+    <span class="hw-text">
+      <span class="hw-title">{{ t.title }}</span>
+      {% set due = due_label(t) %}
+      {% if t.member or due %}<span class="hw-meta">{{ t.member.name if t.member else '' }}{% if t.member and due %} · {% endif %}{{ due }}</span>{% endif %}
+    </span>
+  </button>
+  <button class="hw-delete" data-post="/household/todos/{{ t.id }}/delete" data-confirm="Remove “{{ t.title }}”?" aria-label="Remove {{ t.title }}">&times;</button>
+</li>
+{% endmacro %}
+<div id="todos" class="hh-scroll">
+  {% if todos %}
+  <ul class="hw-list">{% for t in todos %}{{ row(t) }}{% endfor %}</ul>
+  {% else %}
+  <p class="hw-none">Nothing to do.</p>
+  {% endif %}
+  {% if done %}
+  <h3 class="hw-day">Done in the last week</h3>
+  <ul class="hw-list">{% for t in done %}{{ row(t) }}{% endfor %}</ul>
+  {% endif %}
+</div>

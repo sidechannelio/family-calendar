@@ -1,0 +1,22 @@
+<div id="meal-body">
+  <form method="post" action="/household/meals" data-swap="meals" class="meal-form">
+    <h2>{{ slot | capitalize }}, {{ day.strftime('%A %B') }} {{ day.day }}</h2>
+    <input type="hidden" name="day" value="{{ day.isoformat() }}">
+    <input type="hidden" name="slot" value="{{ slot }}">
+    <label>Meal
+      <input name="title" maxlength="200" autocomplete="off" value="{{ meal.title if meal else '' }}" placeholder="Tacos">
+    </label>
+    <label>Ingredients <span class="optional">(one per line)</span>
+      <textarea name="ingredients" rows="6" maxlength="4000" placeholder="Tortillas&#10;Ground beef&#10;Cheese">{{ meal.ingredients | join('\n') if meal else '' }}</textarea>
+    </label>
+    {% if notice %}<p class="notice" role="status">{{ notice }}</p>{% endif %}
+    <div class="sheet-actions">
+      {% if meal and meal.ingredients %}
+      <button type="button" class="btn" data-post="/household/meals/shop?day={{ day.isoformat() }}&slot={{ slot }}">Add ingredients to shopping</button>
+      {% endif %}
+      <button type="button" class="btn" data-close>Cancel</button>
+      <button type="submit" class="btn active">Save</button>
+    </div>
+    <p class="hint">Save with the meal name empty to clear it.</p>
+  </form>
+</div>

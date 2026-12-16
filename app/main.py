@@ -17,7 +17,7 @@ from app.config import Settings
 from app.db import connect, migrate, seed_members
 from app.deps import ParentRequired
 from app.google.http import urllib_transport
-from app.routes import events, health, homework, parent, views
+from app.routes import events, health, homework, household, parent, views
 from app.routes import settings as settings_routes
 from app.services import prefs
 from app.services.parent import ParentSessions
@@ -119,6 +119,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     app.include_router(health.router)
     app.include_router(views.router)
     app.include_router(homework.router)
+    app.include_router(household.router)
     app.include_router(parent.router)
     app.include_router(settings_routes.page_router)
     app.include_router(settings_routes.router)

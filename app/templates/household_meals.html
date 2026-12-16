@@ -1,0 +1,22 @@
+{% extends "base.html" %}
+{% block title %}Meals{% endblock %}
+{% block page_controls %}{% include "partials/household_nav.html" %}{% endblock %}
+{% block body %}
+<main class="household-main">
+  <section class="hh-card hh-wide">
+    <div class="hh-head">
+    <nav class="weeknav" aria-label="Week navigation">
+      <a class="btn btn-icon" href="/household/meals?start={{ prev_start }}" aria-label="Previous week">&#8249;</a>
+      <a class="btn{% if is_current_week %} active{% endif %}" href="/household/meals">This week</a>
+      <a class="btn btn-icon" href="/household/meals?start={{ next_start }}" aria-label="Next week">&#8250;</a>
+      <h2 class="hh-title">{{ range_label }}</h2>
+    </nav>
+    </div>
+    {% include "partials/meals.html" %}
+  </section>
+</main>
+
+<dialog id="meal-sheet" class="sheet">
+  <div id="meal-body" data-body></div>
+</dialog>
+{% endblock %}

@@ -129,6 +129,7 @@ Data conventions:
   (`/homework/month?student=<id>`) puts the student's assignments on their due dates,
   colored by status (to do, past due, waiting for review, blocked/locked, completed,
   expired); tap a day to see its items. Checking things off stays in the List view.
+- **Household** (`/household`): Lists, Chores and Meals (see below).
 - **Settings** (⚙): family members and colors, parent PIN, Google Calendar, other
   calendars, update intervals. Parent-only once a PIN is set.
 
@@ -165,6 +166,29 @@ localStorage; phones and laptops are never affected.
   the screen (it doesn't press what's underneath) and keeps it on for `WAKE_MINUTES` after
   the last touch. Open sheets are closed when it goes dark. The page's periodic reload
   doesn't wake it: the state is applied before the first paint.
+
+## Household
+
+Anyone at the screen can use these; only adding or deleting chores needs the parent PIN.
+Code: `app/routes/household.py`, `app/services/household.py`.
+
+- **Lists** (`/household/lists`): the shopping list and to-dos side by side.
+  - Shopping: type items in the box and press Enter or Add ("milk, eggs" adds two); the
+    box stays ready for the next one. Tap to check an item off ("In the cart"), tap again
+    to put it back, **Clear checked** removes the checked ones. Adding something already on
+    the list (any case) doesn't duplicate it; adding a checked item puts it back.
+  - To-dos: one-off items, optionally for one person and by a date. Sorted by date, undated
+    last; overdue ones say so in red. Done items stay visible for a week.
+- **Chores** (`/household/chores`): a week chart. Each chore repeats every day, on chosen
+  weekdays, or once a week (one wide box, any day that week). Tap a box to check it off for
+  that day; earlier days can be checked late, future days can't. Filter by person with the
+  chips above the chart. **Manage chores** (parent) adds and deletes chores; deleting one
+  also deletes its check marks. No points.
+- **Meals** (`/household/meals`): breakfast, lunch and dinner for each day of the week. Tap
+  a cell to set the meal and its ingredients (one per line); saving with no name clears it.
+  **Add ingredients to shopping** puts one meal's ingredients on the shopping list, and the
+  button above the grid does the whole week (for the current week, from today on). Items
+  already on the list aren't added twice.
 
 ## Homework (Canvas)
 

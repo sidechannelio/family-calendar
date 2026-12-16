@@ -1,0 +1,19 @@
+{% extends "base.html" %}
+{% block title %}Chores{% endblock %}
+{% block page_controls %}{% include "partials/household_nav.html" %}{% endblock %}
+{% block body %}
+<main class="household-main">
+  <section class="hh-card hh-wide">
+    <div class="hh-head">
+    <nav class="weeknav" aria-label="Week navigation">
+      <a class="btn btn-icon" href="/household/chores?start={{ prev_start }}{% if member %}&member={{ member }}{% endif %}" aria-label="Previous week">&#8249;</a>
+      <a class="btn{% if is_current_week %} active{% endif %}" href="/household/chores{% if member %}?member={{ member }}{% endif %}">This week</a>
+      <a class="btn btn-icon" href="/household/chores?start={{ next_start }}{% if member %}&member={{ member }}{% endif %}" aria-label="Next week">&#8250;</a>
+      <h2 class="hh-title">{{ range_label }}</h2>
+    </nav>
+      <a class="btn" href="/household/chores/manage">Manage chores</a>
+    </div>
+    {% include "partials/chores.html" %}
+  </section>
+</main>
+{% endblock %}

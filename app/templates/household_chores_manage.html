@@ -1,0 +1,52 @@
+{% extends "base.html" %}
+{% block title %}Manage chores{% endblock %}
+{% block page_controls %}{% include "partials/household_nav.html" %}{% endblock %}
+{% block body %}
+<main class="settings">
+  <section class="card">
+    <div class="account-row">
+      <h2>Chores</h2>
+      <a class="btn" href="/household/chores">&#8249; Chore chart</a>
+    </div>
+    {% if chores %}
+    <ul class="member-list">
+      {% for c in chores %}
+      <li class="member-row">
+        <span class="swatch" style="--c: {{ c.member.color if c.member else '#6B7280' }}"></span>
+        <span class="chore-manage-name"><b>{{ c.title }}</b> <span class="hint">{{ c.member.name if c.member else 'Anyone' }} · {{ c.label }}</span></span>
+        <form method="post" action="/household/chores/{{ c.id }}/delete" onsubmit="return confirm('Delete “{{ c.title }}” and its check marks?')">
+          <button class="btn btn-small">Delete</button>
+        </form>
+      </li>
+      {% endfor %}
+    </ul>
+    {% else %}
+    <p class="hint">No chores yet.</p>
+    {% endif %}
+  </section>
+
+  <section class="card">
+    <h2>Add a chore</h2>
+    {% if error %}<p class="notice error">{{ error }}</p>{% endif %}
+    <form method="post" action="/household/chores" class="chore-form">
+      <label class="opt">Chore <input name="title" required maxlength="100" autocomplete="off" placeholder="Empty the dishwasher"></label>
+      <label class="opt">Who
+        <select name="member">
+          <option value="">Anyone</option>
+          {% for m in members %}<option value="{{ m.id }}">{{ m.name }}</option>{% endfor %}
+        </select>
+      </label>
+      <fieldset class="chore-schedule">
+        <legend>How often</legend>
+        <label><input type="radio" name="schedule" value="daily" checked> Every day</label>
+        <label><input type="radio" name="schedule" value="days"> On these days:</label>
+        <span class="day-picks">
+          {% for name in day_names %}<label class="day-pick"><input type="checkbox" name="days" value="{{ loop.index0 }}" onchange="this.form.schedule.value = 'days'"><span>{{ name }}</span></label>{% endfor %}
+        </span>
+        <label><input type="radio" name="schedule" value="weekly"> Once a week (any day)</label>
+      </fieldset>
+      <button class="btn active">Add chore</button>
+    </form>
+  </section>
+</main>
+{% endblock %}
