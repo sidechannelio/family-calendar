@@ -17,6 +17,9 @@
       {% if item.status %}<span class="hw-status">{{ item.status_label }}{% if item.emailed_teacher %} · teacher emailed{% endif %}</span>{% endif %}
     </span>
   </button>
+  {% if item.url %}
+  <a class="hw-link" href="{{ item.url }}" target="_blank" rel="noopener" aria-label="Open {{ item.title }} in Canvas">Canvas<span aria-hidden="true"> &#8599;</span></a>
+  {% endif %}
   {% if item.manual %}
   <button class="hw-delete" data-post="/homework/{{ item.id }}/delete" data-confirm="Remove “{{ item.title }}”?" aria-label="Remove {{ item.title }}">&times;</button>
   {% endif %}

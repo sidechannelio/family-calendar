@@ -232,10 +232,12 @@ handled:
   *different* UID. Items are therefore keyed on the assignment id in the item URL
   (`#assignment_<id>`), so a UID change never loses a check mark.
 - Date-only items are due by end of day; timed items show "by 10:02 AM".
-- The feed links each item to the Canvas *calendar*. The Review page's **Canvas** link
-  instead opens the assignment itself (`/courses/<course>/assignments/<id>`), built from the
+- The feed links each item to the Canvas *calendar*. The **Canvas** links (beside each item
+  in List, in the Month view's day sheet, and on the Review page) instead open the
+  assignment itself (`/courses/<course>/assignments/<id>`), built from the
   course and assignment ids in that link; without an assignment id it opens the course's
-  grades (`app/sync/canvas.py`, `item_link`).
+  grades (`app/sync/canvas.py`, `item_link`). They open in a new tab and are hidden on the
+  wall display, whose kiosk browser has no way back from Canvas.
 - Statuses live in their own table (`homework_status`) and are never touched by a sync.
   Items and statuses belong to a student, so two kids in the same class each have
   their own.

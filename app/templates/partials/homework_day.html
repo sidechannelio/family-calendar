@@ -13,6 +13,9 @@
           <span class="hw-status hw-st-{{ st }}">{{ item.status_label or ('Past due' if st == 'late' else 'To do') }}{% if item.emailed_teacher %} · teacher emailed{% endif %}</span>
         </span>
       </div>
+      {% if item.url %}
+      <a class="hw-link" href="{{ item.url }}" target="_blank" rel="noopener" aria-label="Open {{ item.title }} in Canvas">Canvas<span aria-hidden="true"> &#8599;</span></a>
+      {% endif %}
     </li>
     {% endfor %}
   </ul>

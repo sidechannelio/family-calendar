@@ -375,7 +375,7 @@ def test_turning_review_off_counts_waiting_work_as_done(db):
 
 
 @time_machine.travel(NOW, tick=False)
-def test_review_links_to_the_canvas_assignment(setup, tmp_path):
+def test_canvas_items_link_to_the_assignment(setup, tmp_path):
     parent, kiosk, student = setup
     conn = connect(tmp_path / "calendar.db")
     with conn:
@@ -384,7 +384,13 @@ def test_review_links_to_the_canvas_assignment(setup, tmp_path):
             " VALUES (?, 'canvas:assignment-1001', 'canvas', 'Bellwork', ?, '2026-12-14')",
             (student, "https://school.example.com/calendar?include_contexts=course_100"
                       "&month=12&year=2026#assignment_1001")).lastrowid
+    link = 'href="https://school.example.com/courses/100/assignments/1001"'
+    # The student's list and the month view's day sheet link to it too.
+    assert link in kiosk.get(f"/homework?student={student}").text
+    assert link in kiosk.get(f"/homework/day?student={student}&date=2026-12-14").text
     kiosk.post(f"/homework/{item_id}/toggle")
     page = parent.get("/homework/review").text
-    assert 'href="https://school.example.com/courses/100/assignments/1001"' in page
-    assert "/calendar?" not in page
+    assert link in page and "/calendar?" not in page
+    # Hand-added items have no link.
+    add(kiosk, student, "Poster", "2026-12-14")
+    assert kiosk.get(f"/homework?student={student}").text.count('class="hw-link"') == 1
