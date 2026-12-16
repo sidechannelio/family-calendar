@@ -372,3 +372,19 @@ def test_turning_review_off_counts_waiting_work_as_done(db):
     assert hw.history(db, lab)[0].by == "parent"
     hw.set_feed_review(db, feed_id, True, NOW)
     assert reload(db, lab).needs_review and reload(db, lab).done
+
+
+@time_machine.travel(NOW, tick=False)
+def test_review_links_to_the_canvas_assignment(setup, tmp_path):
+    parent, kiosk, student = setup
+    conn = connect(tmp_path / "calendar.db")
+    with conn:
+        item_id = conn.execute(
+            "INSERT INTO homework (member_id, item_key, source, title, url, due_date)"
+            " VALUES (?, 'canvas:assignment-1001', 'canvas', 'Bellwork', ?, '2026-12-14')",
+            (student, "https://school.example.com/calendar?include_contexts=course_100"
+                      "&month=12&year=2026#assignment_1001")).lastrowid
+    kiosk.post(f"/homework/{item_id}/toggle")
+    page = parent.get("/homework/review").text
+    assert 'href="https://school.example.com/courses/100/assignments/1001"' in page
+    assert "/calendar?" not in page

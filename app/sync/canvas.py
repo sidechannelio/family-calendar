@@ -23,6 +23,7 @@ import logging
 import re
 import sqlite3
 import threading
+import urllib.parse
 import urllib.request
 from collections.abc import Callable
 from dataclasses import dataclass
@@ -37,6 +38,7 @@ log = logging.getLogger(__name__)
 SOURCE = "canvas"
 _SUMMARY = re.compile(r"^(?P<title>.*?)\s*\[(?P<course>[^\[\]]+)\]\s*$", re.S)
 _ASSIGNMENT_ID = re.compile(r"assignment_(\d+)")
+_COURSE_ID = re.compile(r"(?:^|,)course_(\d+)(?:,|$)")
 _lock = threading.Lock()
 
 
@@ -69,6 +71,26 @@ def short_course(course: str | None) -> str | None:
     if not course:
         return None
     return course.split(" - ")[0].strip()
+
+
+def item_link(url: str | None) -> str | None:
+    """The assignment's own Canvas page, from the feed's calendar link.
+
+    The feed links each item to the Canvas calendar
+    ('/calendar?include_contexts=course_<course>&...#assignment_<id>'); both ids are in
+    there, so no API call is needed. Without an assignment id, fall back to the course's
+    grades; with neither, keep the feed's link. Anything but a web link gives no link.
+    """
+    parts = urllib.parse.urlsplit(url or "")
+    if parts.scheme not in ("http", "https") or not parts.netloc:
+        return None
+    contexts = urllib.parse.parse_qs(parts.query).get("include_contexts", [""])[0]
+    course = _COURSE_ID.search(contexts)
+    if not course:
+        return url
+    base = f"{parts.scheme}://{parts.netloc}/courses/{course[1]}"
+    assignment = _ASSIGNMENT_ID.fullmatch(parts.fragment)
+    return f"{base}/assignments/{assignment[1]}" if assignment else f"{base}/grades"
 
 
 def parse_feed(data: bytes, tz: tzinfo) -> list[FeedItem]:

@@ -11,7 +11,7 @@ from datetime import date, datetime, timedelta, tzinfo
 from app.models import Member
 from app.services.timeutil import format_time, parse_utc_str, to_utc_str
 from app.sync.canvas import SOURCE as CANVAS
-from app.sync.canvas import short_course
+from app.sync.canvas import item_link, short_course
 
 _STATUS_JOIN = (
     "homework_status st ON st.member_id = h.member_id AND st.item_key = h.item_key"
@@ -275,7 +275,7 @@ def _item(r: sqlite3.Row, tz: tzinfo) -> HomeworkItem:
         due_date=date.fromisoformat(r["due_date"]),
         due_time=format_time(parse_utc_str(r["due_at"]), tz) if r["due_at"] else None,
         manual=r["source"] == "manual",
-        url=r["url"],
+        url=item_link(r["url"]) if r["source"] == CANVAS else r["url"],
         status=r["status"],
         status_at=parse_utc_str(r["status_at"]) if r["status_at"] else None,
         emailed_teacher=bool(r["emailed_teacher"]),

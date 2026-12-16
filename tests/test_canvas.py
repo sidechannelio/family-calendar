@@ -5,7 +5,14 @@ from zoneinfo import ZoneInfo
 import pytest
 
 from app.services.homework import load_panel, sync_info
-from app.sync.canvas import FeedError, parse_feed, short_course, split_summary, sync_feed
+from app.sync.canvas import (
+    FeedError,
+    item_link,
+    parse_feed,
+    short_course,
+    split_summary,
+    sync_feed,
+)
 from tests.conftest import student_feed, toggle_done
 
 NY = ZoneInfo("America/New_York")
@@ -85,6 +92,27 @@ def test_split_summary(summary, title, course):
 def test_short_course():
     assert short_course("Band 1 - Hoey - p03 - s003") == "Band 1"
     assert short_course("Biology 26-27 Hussey") == "Biology 26-27 Hussey"
+
+
+@pytest.mark.parametrize("url, link", [
+    ("https://school.example.com/calendar?include_contexts=course_100&month=12&year=2026"
+     "#assignment_1001", "https://school.example.com/courses/100/assignments/1001"),
+    # Several contexts, in any order.
+    ("https://school.example.com/calendar?include_contexts=user_9,course_200#assignment_7",
+     "https://school.example.com/courses/200/assignments/7"),
+    # No assignment id: the course's grades.
+    ("https://school.example.com/calendar?include_contexts=course_100#calendar_event_5",
+     "https://school.example.com/courses/100/grades"),
+    ("https://school.example.com/calendar?include_contexts=course_100",
+     "https://school.example.com/courses/100/grades"),
+    # No course: keep what the feed gave.
+    ("https://school.example.com/calendar#assignment_1001",
+     "https://school.example.com/calendar#assignment_1001"),
+    ("javascript:alert(1)//?include_contexts=course_1", None),
+    (None, None),
+])
+def test_item_link(url, link):
+    assert item_link(url) == link
 
 
 @pytest.mark.parametrize("body", [b"<html>Please log in</html>", b"", b"BEGIN:VCALENDAR\r\nBROKEN"])

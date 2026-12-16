@@ -15,8 +15,8 @@
 | 11 | Household: shopping list, to-dos, recurring chores, meal planner | Done |
 | 12 | Screensaver: today's schedule, today's meals, 3-day weather, quote or riddle of the day | Done |
 | 13 | Dark mode: Light, Dark or Match each device, in Settings → Appearance | Done |
-| 14 | Canvas links open the assignment (or the course's grades), not the Canvas calendar | Next |
-| 15 | Homework remembers the last student tab | |
+| 14 | Canvas links open the assignment (or the course's grades), not the Canvas calendar | Done (opening it from a parent's Canvas account not yet checked) |
+| 15 | Homework remembers the last student tab | Next |
 | 16 | Homework month view: check off and change statuses from the day sheet | |
 | 17 | First Canvas sync doesn't flood Overdue with old items | |
 | 18 | Recurring Google events: "This and following events" | |
@@ -101,7 +101,8 @@ Order of 14–25 set 2026-12-15 (14 is highest priority). 26 and 27 come last.
   keep the feed URL.
 - To check on the real school: the assignment page opens for a parent (observer) account
   and for the student; the grades page for an observer may need the student picked.
-- Existing rows get the new link on the next sync (or computed when shown, so no migration).
+- Done: the link is computed when items are loaded (`item_link`), so stored rows keep the
+  feed's URL and no migration or re-sync is needed. Links that aren't http(s) are dropped.
 
 **15. Homework remembers the last student tab**
 - Opening Homework (and the homework month view) goes to the student chosen last on that
