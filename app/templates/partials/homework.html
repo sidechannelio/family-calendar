@@ -25,20 +25,16 @@
 
 <div id="homework" class="homework"{% if student %} style="--c: {{ student.color }}"{% endif %}>
   <div class="hw-head">
-    <nav class="student-tabs" aria-label="Students">
-      {% for t in tabs %}
-      {% set current = student and t.member.id == student.id %}
-      <a class="student-tab{% if current %} active{% endif %}" href="/homework?student={{ t.member.id }}" style="--c: {{ t.member.color }}; --ink: {{ t.member.ink }}"{% if current %} aria-current="page"{% endif %}>
-        {{ t.member.name }}
-        {% if t.due %}<span class="badge{% if t.overdue %} warn{% endif %}">{{ t.due }} due</span>{% endif %}
-      </a>
-      {% endfor %}
-    </nav>
+    {% include "partials/student_tabs.html" %}
     {% if student %}
     <button class="hw-sync{% if hw.sync and hw.sync.warning %} warning{% endif %}" data-post="/homework/refresh?student={{ student.id }}" title="Refresh now">
       {{ hw.sync.label if hw.sync else '' }} &#8635;
     </button>
     <div class="hw-actions">
+      <div class="views" role="group" aria-label="View">
+        <a class="btn active" href="/homework?student={{ student.id }}">List</a>
+        <a class="btn" href="/homework/month?student={{ student.id }}">Month</a>
+      </div>
       <a class="btn{% if review_count %} review-waiting{% endif %}" href="/homework/review">Review{% if review_count %} <span class="badge">{{ review_count }}</span>{% endif %}</a>
       <button class="btn" data-open="completed-sheet" data-load="/homework/completed?student={{ student.id }}" aria-label="Completed assignments">&#10003; Completed</button>
       <button class="btn active" data-open="add-homework" aria-label="Add assignment">+ Add</button>

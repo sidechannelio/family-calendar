@@ -1,0 +1,26 @@
+<div id="hw-day-body" class="hw-day-detail">
+  <h2>Due {{ day.strftime('%A, %B') }} {{ day.day }}</h2>
+  {% if items %}
+  <ul class="hw-list">
+    {% for item in items %}
+    {% set st = state(item, today) %}
+    <li class="hw-item status-{{ item.status or 'todo' }}{% if item.done %} done{% endif %}">
+      <div class="hw-row">
+        <span class="hw-box" aria-hidden="true">{% if item.done %}&#10003;{% elif item.status == 'submitted' %}&#8987;{% elif item.status in ('blocked', 'locked') %}!{% endif %}</span>
+        <span class="hw-text">
+          <span class="hw-title">{{ item.title }}</span>
+          <span class="hw-meta">{{ item.course or '' }}{% if item.course and item.due_time %} · {% endif %}{% if item.due_time %}by {{ item.due_time }}{% endif %}</span>
+          <span class="hw-status hw-st-{{ st }}">{{ item.status_label or ('Past due' if st == 'late' else 'To do') }}{% if item.emailed_teacher %} · teacher emailed{% endif %}</span>
+        </span>
+      </div>
+    </li>
+    {% endfor %}
+  </ul>
+  {% else %}
+  <p class="hint">Nothing due this day.</p>
+  {% endif %}
+  <p class="hint">Check things off from the List view.</p>
+  <div class="sheet-actions">
+    <button type="button" class="btn active" data-close>Close</button>
+  </div>
+</div>

@@ -1,0 +1,67 @@
+{% extends "base.html" %}
+{% block title %}Homework · {{ range_label }}{% endblock %}
+{% block body %}
+<main class="homework-main">
+  <div id="homework" class="homework hw-month"{% if student %} style="--c: {{ student.color }}"{% endif %}>
+    <div class="hw-head">
+      {% set tab_href = "/homework/month?start=" ~ month.isoformat() ~ "&student=" %}
+      {% include "partials/student_tabs.html" %}
+      {% if student %}
+      <nav class="weeknav" aria-label="Month navigation">
+        <a class="btn btn-icon" href="/homework/month?student={{ student.id }}&start={{ prev_start }}" aria-label="Previous month">&#8249;</a>
+        <a class="btn{% if is_current_month %} active{% endif %}" href="/homework/month?student={{ student.id }}">Today</a>
+        <a class="btn btn-icon" href="/homework/month?student={{ student.id }}&start={{ next_start }}" aria-label="Next month">&#8250;</a>
+        <h1>{{ range_label }}</h1>
+      </nav>
+      <div class="hw-actions">
+        <div class="views" role="group" aria-label="View">
+          <a class="btn" href="/homework?student={{ student.id }}">List</a>
+          <a class="btn active" href="/homework/month?student={{ student.id }}&start={{ month.isoformat() }}">Month</a>
+        </div>
+        <a class="btn{% if review_count %} review-waiting{% endif %}" href="/homework/review">Review{% if review_count %} <span class="badge">{{ review_count }}</span>{% endif %}</a>
+      </div>
+      {% endif %}
+    </div>
+
+    {% if student %}
+    <ul class="hw-key" aria-label="Colors">
+      <li class="hw-st-todo">To do</li>
+      <li class="hw-st-late">Past due</li>
+      <li class="hw-st-submitted">Waiting for review</li>
+      <li class="hw-st-blocked">Blocked / Locked</li>
+      <li class="hw-st-completed">Completed</li>
+      <li class="hw-st-expired">Expired</li>
+    </ul>
+    <div class="month" style="--weeks: {{ weeks }}">
+      {% for d in days[:7] %}<div class="month-dow">{{ d.strftime('%a') }}</div>{% endfor %}
+      {% for d in days %}
+      {% set items = by_day.get(d, []) %}
+      {% set shown = items if items | length <= 4 else items[:3] %}
+      {% set cell_class = "mday" ~ (" today" if d == today else "") ~ (" other-month" if d.month != month.month else "") %}
+      {% if items %}
+      <button type="button" class="{{ cell_class }}" data-open="hw-day-sheet" data-load="/homework/day?student={{ student.id }}&date={{ d.isoformat() }}"
+              aria-label="{{ d.strftime('%A, %B') }} {{ d.day }}: {{ items | length }} assignment{{ '' if items | length == 1 else 's' }}">
+      {% else %}
+      <div class="{{ cell_class }} empty">
+      {% endif %}
+        <span class="mday-num">{{ d.day }}</span>
+        {% for item in shown %}
+        <span class="mhw hw-st-{{ state(item, today) }}">{{ item.title }}</span>
+        {% endfor %}
+        {% if shown | length < items | length %}<span class="mmore">+{{ items | length - shown | length }} more</span>{% endif %}
+      {% if items %}</button>{% else %}</div>{% endif %}
+      {% endfor %}
+    </div>
+    {% else %}
+    <div class="hw-empty">
+      <h1>Homework</h1>
+      <p>No students yet. In <a href="/settings#members">Settings → Family</a>, mark who's a student, then add their Canvas feed under Homework feeds.</p>
+    </div>
+    {% endif %}
+  </div>
+</main>
+
+<dialog id="hw-day-sheet" class="sheet"{% if student %} style="--c: {{ student.color }}"{% endif %}>
+  <div id="hw-day-body" data-body></div>
+</dialog>
+{% endblock %}

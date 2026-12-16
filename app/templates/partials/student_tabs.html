@@ -1,0 +1,9 @@
+<nav class="student-tabs" aria-label="Students">
+  {% for t in tabs %}
+  {% set current = student and t.member.id == student.id %}
+  <a class="student-tab{% if current %} active{% endif %}" href="{{ tab_href | default('/homework?student=') }}{{ t.member.id }}" style="--c: {{ t.member.color }}; --ink: {{ t.member.ink }}"{% if current %} aria-current="page"{% endif %}>
+    {{ t.member.name }}
+    {% if t.due %}<span class="badge{% if t.overdue %} warn{% endif %}">{{ t.due }} due</span>{% endif %}
+  </a>
+  {% endfor %}
+</nav>

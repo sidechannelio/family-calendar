@@ -105,11 +105,13 @@ def sync_calendar(
             return sync_calendar(session, conn, fresh, now, fallback_tz)
         raise
 
+    account = conn.execute("SELECT email FROM google_account").fetchone()
+    email = account["email"] if account else None
     with conn:
         if not token:
             conn.execute("DELETE FROM google_events WHERE calendar_id = ?", (cal["id"],))
         for item in items:
-            _apply_item(conn, cal["id"], item)
+            _apply_item(conn, cal["id"], item, email)
         conn.execute(
             "UPDATE google_calendars SET sync_token = ?, last_synced_at = ?, last_error = NULL,"
             " token_failures = CASE WHEN ? THEN 0 ELSE token_failures END WHERE id = ?",
@@ -118,7 +120,8 @@ def sync_calendar(
     materialize(conn, cal["id"], now, cal["time_zone"] or fallback_tz)
 
 
-def _apply_item(conn: sqlite3.Connection, calendar_id: str, item: dict[str, Any]) -> None:
+def _apply_item(conn: sqlite3.Connection, calendar_id: str, item: dict[str, Any],
+                account_email: str | None = None) -> None:
     status = item.get("status", "confirmed")
     if status == "cancelled" and not item.get("recurringEventId"):
         # A deleted one-off event or a whole deleted series (with its exceptions).
@@ -133,13 +136,25 @@ def _apply_item(conn: sqlite3.Connection, calendar_id: str, item: dict[str, Any]
     conn.execute(
         "INSERT OR REPLACE INTO google_events (calendar_id, event_id, status, summary,"
         " location, start_json, end_json, recurrence_json, recurring_event_id,"
-        " original_start_json, etag, updated, color_id)"
-        " VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
+        " original_start_json, etag, updated, color_id, declined)"
+        " VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
         (calendar_id, item["id"], status, item.get("summary"), item.get("location"),
          json.dumps(start), json.dumps(end),
          json.dumps(item["recurrence"]) if item.get("recurrence") else None,
          item.get("recurringEventId"), json.dumps(original) if original else None,
-         item.get("etag"), item.get("updated"), item.get("colorId")),
+         item.get("etag"), item.get("updated"), item.get("colorId"),
+         int(declined(item, account_email))),
+    )
+
+
+def declined(item: dict[str, Any], account_email: str | None) -> bool:
+    """Whether the signed-in account, or the owner of the calendar this copy is on
+    (Google's `self` attendee), said no to this invitation."""
+    email = (account_email or "").lower()
+    return any(
+        a.get("responseStatus") == "declined"
+        and (a.get("self") or (email and (a.get("email") or "").lower() == email))
+        for a in item.get("attendees") or ()
     )
 
 
@@ -164,7 +179,8 @@ def materialize(conn: sqlite3.Connection, calendar_id: str, now: datetime, tz: s
 
     out = []
     for r in rows:
-        if r["status"] == "cancelled":
+        # A declined occurrence still replaces its series occurrence (above), so it's hidden.
+        if r["status"] == "cancelled" or r["declined"]:
             continue
         start, start_tz = parse_time(json.loads(r["start_json"]), tz)
         end, _ = parse_time(json.loads(r["end_json"]), tz)

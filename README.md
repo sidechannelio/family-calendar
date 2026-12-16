@@ -96,7 +96,7 @@ app/
   sample.py        generated sample events
   google/          http.py (JSON transport), auth.py (OAuth, token refresh, API session),
                    writes.py (create/edit/delete events)
-  routes/          health.py (/healthz), views.py (/week), homework.py (/homework + actions),
+  routes/          health.py (/healthz), views.py (/week, /month, /day), homework.py (/homework + actions),
                    settings.py (/settings, Google sign-in, .ics calendars), common.py (top bar),
                    events.py (event details and add/edit/delete sheets),
                    parent.py (PIN unlock/lock)
@@ -118,10 +118,15 @@ Data conventions:
 
 ## Pages
 
-- **Calendar** (`/week`): the family week, full width, color-coded by person.
+- **Calendar** (`/week`, `/month`): the family week, full width, color-coded by person.
+  **Month** shows whole weeks (Sunday first) with up to four events per day ("+N more"
+  beyond that); tap a day for its full list, then an event for its details.
 - **Homework** (`/homework?student=<id>`): a tab per student in their color, each with
   "N due" (due today plus overdue; red when something is overdue). Columns: Due today,
-  Coming up, Overdue. Opens on the first student.
+  Coming up, Overdue. Opens on the first student. **Month**
+  (`/homework/month?student=<id>`) puts the student's assignments on their due dates,
+  colored by status (to do, past due, waiting for review, blocked/locked, completed,
+  expired); tap a day to see its items. Checking things off stays in the List view.
 - **Settings** (⚙): family members and colors, parent PIN, Google Calendar, other
   calendars, update intervals. Parent-only once a PIN is set.
 
@@ -225,6 +230,9 @@ show, pick the person each belongs to (or "Family"), and **Save**.
     (Google "exceptions") replace or remove the matching occurrence.
   - Expanded occurrences are written to `events` for 90 days back to 400 days ahead.
   - All-day events stay plain dates (end exclusive), never converted through UTC.
+  - Invitations that were declined are hidden: by the connected account, or by the owner
+    of the calendar the event is on (Google's `self` attendee). A declined series hides
+    every occurrence except ones accepted separately. Changing the reply shows it again.
 - If Google is unreachable the last synced events stay up, the calendar row shows the error,
   and the main screen shows "Google Calendar updated N min ago". A revoked grant shows
   "Google sign-in needs attention".

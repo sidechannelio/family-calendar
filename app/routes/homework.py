@@ -5,17 +5,18 @@ from __future__ import annotations
 
 import asyncio
 import sqlite3
-from datetime import UTC, date, datetime
+from datetime import UTC, date, datetime, timedelta
 from typing import Annotated
 
-from fastapi import APIRouter, Depends, Form, HTTPException, Request
+from fastapi import APIRouter, Depends, Form, HTTPException, Query, Request
 from fastapi.responses import HTMLResponse
 
 from app.config import Settings
 from app.deps import get_db, get_settings, parent_state, require_parent, templates
 from app.routes.common import page_context
+from app.routes.views import month_nav, month_range
 from app.services import homework as hw
-from app.services.timeutil import local_today
+from app.services.timeutil import local_today, month_start
 from app.sync import canvas
 
 router = APIRouter(prefix="/homework")
@@ -66,6 +67,48 @@ def panel(
     settings: Settings = Depends(get_settings),
 ) -> HTMLResponse:
     return render_panel(request, db, settings, student)
+
+
+@router.get("/month", response_class=HTMLResponse)
+def month_page(
+    request: Request,
+    student: int | None = None,
+    start: date | None = None,
+    db: sqlite3.Connection = Depends(get_db),
+    settings: Settings = Depends(get_settings),
+) -> HTMLResponse:
+    """A student's assignments on a month grid by due date, colored by status."""
+    today = local_today(settings.tz)
+    tabs = hw.student_tabs(db, today, overdue_days=settings.homework_overdue_days)
+    current = next((t for t in tabs if t.member.id == student), tabs[0] if tabs else None)
+    first_of_month = month_start(start or today)
+    first, last = month_range(first_of_month)
+    by_day = hw.load_month(db, current.member.id, first, last, settings.tz) if current else {}
+    days = [first + timedelta(days=i) for i in range((last - first).days + 1)]
+    return templates.TemplateResponse(request, "homework_month.html", {
+        **page_context(request, db, settings, "homework"),
+        **month_nav(first_of_month, today),
+        "tabs": tabs, "student": current.member if current else None,
+        "days": days, "weeks": len(days) // 7, "by_day": by_day,
+        "state": hw.month_state, "labels": hw.STATUS_LABELS,
+        "review_count": hw.review_count(db),
+    })
+
+
+@router.get("/day", response_class=HTMLResponse)
+def day_detail(
+    request: Request,
+    student: int,
+    date_: date = Query(alias="date"),
+    db: sqlite3.Connection = Depends(get_db),
+    settings: Settings = Depends(get_settings),
+) -> HTMLResponse:
+    """One day's assignments for the month view's day sheet."""
+    today = local_today(settings.tz)
+    items = hw.load_month(db, student, date_, date_, settings.tz).get(date_, [])
+    return templates.TemplateResponse(request, "partials/homework_day.html", {
+        "day": date_, "items": items, "today": today, "state": hw.month_state,
+    })
 
 
 @router.get("/completed", response_class=HTMLResponse)

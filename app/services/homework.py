@@ -155,6 +155,29 @@ def load_panel(
     return panel
 
 
+def load_month(
+    conn: sqlite3.Connection, member_id: int, first: date, last: date, tz: tzinfo
+) -> dict[date, list[HomeworkItem]]:
+    """Everything due first..last (inclusive) by due date, whatever its status."""
+    rows = conn.execute(
+        _select(f"h.member_id = ? AND {_VISIBLE} AND h.due_date BETWEEN ? AND ?")
+        + " ORDER BY h.due_date, h.due_at IS NULL, h.due_at, h.title",
+        (member_id, first.isoformat(), last.isoformat()),
+    ).fetchall()
+    by_day: dict[date, list[HomeworkItem]] = {}
+    for r in rows:
+        item = _item(r, tz)
+        by_day.setdefault(item.due_date, []).append(item)
+    return by_day
+
+
+def month_state(item: HomeworkItem, today: date) -> str:
+    """CSS state for the month grid: the status, or 'late' / 'todo' when there's none."""
+    if item.status:
+        return item.status
+    return "late" if item.due_date < today else "todo"
+
+
 def student_tabs(
     conn: sqlite3.Connection, today: date, *, overdue_days: int
 ) -> list[StudentTab]:

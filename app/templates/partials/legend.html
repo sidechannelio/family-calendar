@@ -1,0 +1,5 @@
+<ul class="legend">
+  {% for m in members %}<li style="--c: {{ m.color }}">{{ m.name }}</li>{% endfor %}
+  <li style="--c: #6B7280">Family</li>
+  {% for warning in sync_warnings %}<li class="sync-warning"><a href="/settings">{{ warning }}</a></li>{% endfor %}
+</ul>

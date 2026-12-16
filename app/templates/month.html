@@ -1,0 +1,45 @@
+{% extends "base.html" %}
+{% block title %}{{ range_label }}{% endblock %}
+{% block page_controls %}
+  <nav class="weeknav" aria-label="Month navigation">
+    <a class="btn btn-icon" href="/month?start={{ prev_start }}" aria-label="Previous month">&#8249;</a>
+    <a class="btn{% if is_current_month %} active{% endif %}" href="/month">Today</a>
+    <a class="btn btn-icon" href="/month?start={{ next_start }}" aria-label="Next month">&#8250;</a>
+    <h1>{{ range_label }}</h1>
+  </nav>
+  <button type="button" class="btn" data-open="event-sheet" data-load="/events/new?date={{ today.isoformat() }}">+ Event</button>
+  <div class="views" role="group" aria-label="View">
+    <a class="btn" href="/week?start={{ week_start }}">Week</a>
+    <a class="btn active" href="/month?start={{ month.isoformat() }}">Month</a>
+  </div>
+{% endblock %}
+{% block body %}
+
+{% include "partials/legend.html" %}
+
+<main class="month" style="--weeks: {{ weeks }}">
+  {% for day in days[:7] %}<div class="month-dow">{{ day.date.strftime('%a') }}</div>{% endfor %}
+  {% for day in days %}
+  {% set items = day.all_day + day.timed %}
+  {# Room for four lines: four items, or three and a "+N more". #}
+  {% set shown = items if items | length <= 4 else items[:3] %}
+  <button type="button" class="mday{% if day.is_today %} today{% endif %}{% if day.date.month != month.month %} other-month{% endif %}"
+          data-open="event-sheet" data-load="/day?date={{ day.date.isoformat() }}"
+          aria-label="{{ day.date.strftime('%A, %B') }} {{ day.date.day }}: {{ items | length }} event{{ '' if items | length == 1 else 's' }}">
+    <span class="mday-num">{{ day.date.day }}</span>
+    {% for item in shown %}
+      {% if item in day.all_day %}
+      <span class="mchip" style="--c: {{ item.event.color }}; --ink: {{ item.event.ink }}">{{ item.event.title }}</span>
+      {% else %}
+      <span class="mevent" style="--c: {{ item.event.color }}"><span class="time">{{ item.label }}</span> {{ item.event.title }}</span>
+      {% endif %}
+    {% endfor %}
+    {% if shown | length < items | length %}<span class="mmore">+{{ items | length - shown | length }} more</span>{% endif %}
+  </button>
+  {% endfor %}
+</main>
+
+<dialog id="event-sheet" class="sheet">
+  <div id="event-sheet-body" data-body></div>
+</dialog>
+{% endblock %}

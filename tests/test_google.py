@@ -189,6 +189,46 @@ def test_recurring_series_with_moved_and_cancelled_instances(gdb, gsettings, fak
     ]
 
 
+def test_declined_invitations_are_hidden(gdb, gsettings, fake):
+    def att(email, response, **extra):
+        return {"email": email, "responseStatus": response, **extra}
+
+    fake.put(PARENT, timed("d1", "Declined by me", "2026-12-15T09:00:00-05:00",
+                         "2026-12-15T10:00:00-05:00",
+                         attendees=[att("boss@example.com", "accepted"),
+                                    att(PARENT.upper(), "declined", self=True)]))
+    fake.put(PARENT, timed("d2", "Accepted", "2026-12-15T11:00:00-05:00",
+                         "2026-12-15T12:00:00-05:00",
+                         attendees=[att(PARENT, "accepted", self=True),
+                                    att("x@example.com", "declined")]))
+    # On another calendar: the signed-in account declined, or that calendar's owner did.
+    fake.put(FAMILY, timed("d3", "Parent A said no", "2026-12-16T09:00:00-05:00",
+                           "2026-12-16T10:00:00-05:00", attendees=[att(PARENT, "declined")]))
+    fake.put(FAMILY, timed("d4", "Owner said no", "2026-12-16T11:00:00-05:00",
+                           "2026-12-16T12:00:00-05:00",
+                           attendees=[att(FAMILY, "declined", self=True)]))
+    # A declined series, except one occurrence that was accepted.
+    fake.put(PARENT, timed("s2", "Weekly sync", "2026-12-01T13:00:00-05:00",
+                         "2026-12-01T13:30:00-05:00",
+                         recurrence=["RRULE:FREQ=WEEKLY;COUNT=3"],
+                         attendees=[att(PARENT, "declined", self=True)]))
+    fake.put(PARENT, timed("s2_20261208T180000Z", "Weekly sync", "2026-12-08T13:00:00-05:00",
+                         "2026-12-08T13:30:00-05:00", recurringEventId="s2",
+                         originalStartTime={"dateTime": "2026-12-08T13:00:00-05:00",
+                                            "timeZone": "America/New_York"},
+                         attendees=[att(PARENT, "accepted", self=True)]))
+    select(gdb, **{PARENT: None, FAMILY: None})
+    sync(gdb, gsettings, fake)
+    assert [(e["title"], e["start_at"][:10]) for e in events(gdb)] == [
+        ("Weekly sync", "2026-12-08"), ("Accepted", "2026-12-15")]
+
+    # Changing a reply later shows the event again.
+    fake.put(PARENT, timed("d1", "Declined by me", "2026-12-15T09:00:00-05:00",
+                         "2026-12-15T10:00:00-05:00", attendees=[att(PARENT, "accepted")]))
+    sync(gdb, gsettings, fake)
+    assert "Declined by me" in titles(gdb)
+
+
 def test_incremental_sync_applies_changes_only(gdb, gsettings, fake):
     fake.put(PARENT, timed("a", "Standup", "2026-12-15T09:00:00-05:00",
                          "2026-12-15T09:30:00-05:00"))

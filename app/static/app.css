@@ -205,6 +205,7 @@ body {
 .hw-head { display: flex; align-items: center; gap: 20px; }
 .homework h1 { font-size: 1.7rem; margin: 0; }
 .hw-actions { display: flex; gap: 10px; margin-left: auto; }
+.hw-actions .views { margin-right: 14px; }
 .homework .btn, .sheet-head .btn { font: inherit; font-weight: 600; }
 .btn-small { min-height: 52px; min-width: 52px; padding: 0 16px; font-size: 1rem; white-space: nowrap; }
 
@@ -568,3 +569,92 @@ a.btn { text-decoration: none; display: inline-flex; align-items: center; gap: 8
 .switch-hint { display: block; font-size: 0.8rem; }
 .add-ics .review-check { display: flex; align-items: center; gap: 12px; }
 .add-ics .review-check input { width: 32px; height: 32px; min-height: 0; margin: 0; display: inline; accent-color: var(--accent); }
+
+/* ---------- Month grid (calendar and homework) ---------- */
+
+.month {
+  display: grid;
+  grid-template-columns: repeat(7, minmax(0, 1fr));
+  grid-template-rows: auto repeat(var(--weeks, 5), minmax(0, 1fr));
+  gap: 6px;
+  padding: 0 24px 20px;
+  min-height: 0;
+}
+.month-dow { font-size: 0.9rem; font-weight: 600; color: var(--muted); text-transform: uppercase; padding: 0 8px; }
+.mday {
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  gap: 3px;
+  min-height: 0;
+  min-width: 0;
+  overflow: hidden;
+  padding: 4px 6px 6px;
+  background: var(--surface);
+  border: 2px solid var(--line);
+  border-radius: 10px;
+  color: var(--text);
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+.mday:active { background: var(--line); }
+.mday.today { background: var(--today); border-color: #E8B500; }
+.mday.other-month { background: transparent; }
+.mday.other-month .mday-num { color: var(--muted); font-weight: 500; }
+.mday-num { font-size: 1.1rem; font-weight: 700; line-height: 1.2; }
+.mday.today .mday-num {
+  align-self: flex-start;
+  background: var(--accent);
+  color: #fff;
+  border-radius: 999px;
+  min-width: 1.7em;
+  text-align: center;
+}
+.mchip, .mevent, .mmore {
+  display: block;
+  font-size: 0.8rem;
+  line-height: 1.3;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  border-radius: 6px;
+  padding: 1px 6px;
+}
+.mchip { background: var(--c); color: var(--ink, #fff); font-weight: 650; }
+.mevent { font-weight: 600; border-left: 5px solid var(--c); background: color-mix(in srgb, var(--c) 12%, white); }
+.mevent .time { color: var(--muted); font-weight: 600; }
+.mmore { color: var(--muted); font-weight: 650; padding-left: 4px; }
+
+.day-detail .day-body { padding: 0 0 12px; overflow: visible; }
+.day-detail .chip, .day-detail .event { min-height: 52px; }
+
+/* Homework month: chips colored by status (same colors as the list view). */
+.hw-month .hw-head { flex-wrap: wrap; row-gap: 10px; }
+.hw-month .weeknav { flex: 0 1 auto; }
+.hw-month .month { flex: 1; padding: 0 0 16px; }
+.hw-month .mday.empty { cursor: default; }
+.hw-month .mday.empty:active { background: var(--surface); }
+.hw-month .mday.today.empty:active { background: var(--today); }
+.mhw {
+  display: block; font-size: 0.8rem; line-height: 1.3; font-weight: 650; white-space: nowrap;
+  overflow: hidden; text-overflow: ellipsis; border-radius: 6px; padding: 1px 6px;
+  --s: var(--c);
+  background: color-mix(in srgb, var(--s) 14%, white); border-left: 5px solid var(--s);
+}
+.hw-st-todo { --s: var(--c); }
+.hw-st-late { --s: #C0392B; }
+.hw-st-submitted { --s: #1F6FB2; }
+.hw-st-blocked, .hw-st-locked { --s: #A15C00; }
+.hw-st-completed { --s: #2BA84A; }
+.hw-st-expired { --s: #9AA0A6; }
+.mhw.hw-st-completed, .mhw.hw-st-expired { color: var(--muted); text-decoration: line-through; }
+/* Past due is solid so it reads as different from any student's own color. */
+.mhw.hw-st-late { background: var(--s); color: #fff; }
+.hw-status.hw-st-late { color: #C0392B; }
+.hw-key { list-style: none; display: flex; flex-wrap: wrap; gap: 6px 20px; margin: 10px 0; padding: 0; font-size: 0.85rem; font-weight: 600; color: var(--muted); }
+.hw-key li::before {
+  content: ""; display: inline-block; width: 14px; height: 14px; border-radius: 4px;
+  background: var(--s); margin-right: 6px; vertical-align: -2px;
+}
+.hw-day-detail .hw-list { margin-bottom: 12px; }

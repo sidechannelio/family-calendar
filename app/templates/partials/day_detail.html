@@ -1,0 +1,27 @@
+<div id="event-sheet-body" class="day-detail">
+  <h2>{{ day.date.strftime('%A, %B') }} {{ day.date.day }}</h2>
+  {% if day.all_day or day.timed %}
+  <div class="day-body">
+    {% for item in day.all_day %}
+    <button type="button" class="chip" style="--c: {{ item.event.color }}; --ink: {{ item.event.ink }}" data-get="/events/{{ item.event.id }}">
+      <span class="title">{{ item.event.title }}</span>
+      {% if item.label %}<span class="time">{{ item.label }}</span>{% endif %}
+    </button>
+    {% endfor %}
+    {% for item in day.timed %}
+    <button type="button" class="event" style="--c: {{ item.event.color }}" data-get="/events/{{ item.event.id }}">
+      <span class="time">{{ item.label }}</span>
+      <span class="title">{{ item.event.title }}</span>
+      {% if item.event.location %}<span class="loc">{{ item.event.location }}</span>{% endif %}
+    </button>
+    {% endfor %}
+  </div>
+  {% else %}
+  <p class="hint">Nothing on this day.</p>
+  {% endif %}
+  <div class="sheet-actions">
+    <a class="btn" href="/week?start={{ week_start }}">Open week</a>
+    <button type="button" class="btn" data-get="/events/new?date={{ day.date.isoformat() }}">+ Event</button>
+    <button type="button" class="btn active" data-close>Close</button>
+  </div>
+</div>

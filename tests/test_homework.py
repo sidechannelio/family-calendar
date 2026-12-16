@@ -252,7 +252,7 @@ def test_env_feed_moves_to_first_student_with_its_check_marks(tmp_path, monkeypa
         assert tuple(feed) == (delta, "https://x.example/feed.ics")
         r = c.post(f"/homework/refresh?student={delta}")
         assert "Bellwork 1-1" in r.text and "Updated just now" in r.text
-        assert 'aria-current="page">\n        Delta' in r.text
+        assert re.search(r'aria-current="page">\s*Delta', r.text)
         done = conn.execute("SELECT member_id, status FROM homework_status").fetchall()
         assert [tuple(d) for d in done] == [(delta, "completed")]
         assert 'aria-pressed="true"' in r.text  # the old check mark still applies

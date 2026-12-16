@@ -10,16 +10,12 @@
   <button type="button" class="btn" data-open="event-sheet" data-load="/events/new?date={{ today.isoformat() }}">+ Event</button>
   <div class="views" role="group" aria-label="View">
     <a class="btn active" href="/week">Week</a>
-    <span class="btn disabled" title="Coming soon">Month</span>
+    <a class="btn" href="/month?start={{ month_start }}">Month</a>
   </div>
 {% endblock %}
 {% block body %}
 
-<ul class="legend">
-  {% for m in members %}<li style="--c: {{ m.color }}">{{ m.name }}</li>{% endfor %}
-  <li style="--c: #6B7280">Family</li>
-  {% for warning in sync_warnings %}<li class="sync-warning"><a href="/settings">{{ warning }}</a></li>{% endfor %}
-</ul>
+{% include "partials/legend.html" %}
 
 <main class="week">
   {% for day in days %}

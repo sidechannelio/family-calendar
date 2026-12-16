@@ -10,8 +10,8 @@
 | 6 | Settings and parent mode: members/colors and .env options managed in Settings; parent PIN | Done |
 | 7 | Students and homework feeds: Canvas feeds per student in Settings; per-student homework tabs | Done |
 | 8 | Homework review: overdue statuses, parent approval, parent review queue | Done |
-| 9 | Month view (calendar and homework); hide declined invites | Next |
-| 10 | Touch input and screen schedule: in-page keyboard, night dimming, sleep schedule | |
+| 9 | Month view (calendar and homework); hide declined invites | Done |
+| 10 | Touch input and screen schedule: in-page keyboard, night dimming, sleep schedule | Next |
 | 11 | Household: shopping list, to-dos, recurring chores, meal planner | |
 | 12 | Screensaver: today's schedule, today's meals, 3-day weather, quote or riddle of the day | |
 | 13 | Kiosk: Pi 3 setup script (autostart, hidden cursor, power-loss recovery) | |
@@ -100,6 +100,13 @@
   (attestation, nothing is sent). Parent = unlocked screen (or no PIN set).
 - Parent-only pages redirect to `/parent/unlock?next=…` and continue there after the PIN.
 - Fresh installs start with no family members unless FAMILY_MEMBERS is set.
+- Month views: whole Sunday-first weeks; four lines per day cell (four items, or three and
+  "+N more"); tapping a day opens a sheet. The week's Month button goes to the month its
+  Wednesday falls in; the month's Week button goes to this week (current month) or the
+  month's first week.
+- Declined invites (Google only): hidden when the attendee that is the connected account,
+  or Google's `self` attendee (the calendar's owner), has declined. Stored as
+  `google_events.declined`; .ics calendars aren't filtered.
 - Two-way edits target Google's instance id for a single occurrence and the recurring
   master only when "Every event in the series" is chosen explicitly.
 - Google API is called over plain HTTPS (`app/google/`), no Google client libraries.
@@ -113,6 +120,7 @@
 - Add-assignment form uses normal inputs; the in-page keyboard (M10) will attach to them.
 - Canvas feed has no submission status: on first sync, a month of past items show as
   overdue until checked off (limited to HOMEWORK_OVERDUE_DAYS).
+- Homework month view is read-only (tap a day to see statuses); check-offs happen in List.
 - Homework opens on the first student; it doesn't remember the last tab chosen.
 - Sample events: turn off with SEED_SAMPLE_DATA=false once Google is connected.
 - Colors: Google event color > person color (Settings → Family) > Google calendar color for
