@@ -16,7 +16,7 @@ def screen_config(client, path="/week"):
 
 
 def test_screen_schedule_is_off_by_default(client):
-    assert screen_config(client) == {"dim": None, "sleep": None, "wakeMinutes": 5}
+    assert screen_config(client) == {"dim": None, "sleep": None, "wakeMinutes": 5, "saver": 10}
 
 
 def test_screen_schedule_saved_in_settings(client):
@@ -32,7 +32,7 @@ def test_screen_schedule_saved_in_settings(client):
     # Every page carries the schedule, including Settings itself.
     for path in ("/week", "/month", "/homework", "/settings"):
         assert screen_config(client, path) == {
-            "dim": ["20:30", "07:00", 30], "sleep": None, "wakeMinutes": 3}
+            "dim": ["20:30", "07:00", 30], "sleep": None, "wakeMinutes": 3, "saver": 10}
 
     page = client.get("/settings").text
     assert re.search(r'name="dim_enabled" type="checkbox" value="1" checked', page)
@@ -41,7 +41,8 @@ def test_screen_schedule_saved_in_settings(client):
 
     post_form(client, [("section", "screen"), ("dim_enabled", "0"),
                        ("sleep_enabled", "0"), ("sleep_enabled", "1")])
-    assert screen_config(client) == {"dim": None, "sleep": ["23:15", "05:45"], "wakeMinutes": 3}
+    assert screen_config(client) == {"dim": None, "sleep": ["23:15", "05:45"],
+                                     "wakeMinutes": 3, "saver": 10}
 
 
 def test_bad_screen_times_are_rejected(client):

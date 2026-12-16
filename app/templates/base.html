@@ -15,7 +15,8 @@
 <body data-timezone="{{ timezone }}" data-screen='{{ {
   "dim": [cfg.dim_start, cfg.dim_end, cfg.dim_brightness] if cfg.dim_enabled else None,
   "sleep": [cfg.sleep_start, cfg.sleep_end] if cfg.sleep_enabled else None,
-  "wakeMinutes": cfg.wake_minutes} | tojson }}'>
+  "wakeMinutes": cfg.wake_minutes,
+  "saver": cfg.screensaver_minutes if cfg.screensaver_enabled else None} | tojson }}'>
   {% block topbar %}
   <header class="topbar">
     <div class="now">

@@ -13,8 +13,8 @@
 | 9 | Month view (calendar and homework); hide declined invites | Done |
 | 10 | Touch input and screen schedule: in-page keyboard, night dimming, sleep schedule | Done |
 | 11 | Household: shopping list, to-dos, recurring chores, meal planner | Done |
-| 12 | Screensaver: today's schedule, today's meals, 3-day weather, quote or riddle of the day | Next |
-| 13 | Kiosk: Pi 3 setup script (autostart, hidden cursor, power-loss recovery) | |
+| 12 | Screensaver: today's schedule, today's meals, 3-day weather, quote or riddle of the day | Done |
+| 13 | Kiosk: Pi 3 setup script (autostart, hidden cursor, power-loss recovery) | Next |
 | 14 | Deploy and harden: Arcane stack on homeserver, Cloudflare Access, DB backups | |
 
 ### Milestone details (approved 2026-12-15)
@@ -123,6 +123,12 @@
 - Quick-add forms (`data-quick-add`, the shopping box) empty as soon as they're sent and
   stay focused, so several items can be added in a row; the on-screen keyboard's Enter
   doesn't close for them.
+- Screensaver is its own page (`/screensaver?back=…`), reached by screen.js after the
+  idle time; it reuses the page's 10-minute reload to stay current. Weather and sayings are
+  fetched by a background job every 30 minutes and stored, never during a page load.
+- The day's saying is stored (`daily_sayings`) when first picked, including by the
+  background job, so yesterday's riddle answer exists even if the screensaver never ran.
+- Weather icons are inline SVG, not emoji: the Pi's browser may have no color emoji font.
 - Two-way edits target Google's instance id for a single occurrence and the recurring
   master only when "Every event in the series" is chosen explicitly.
 - Google API is called over plain HTTPS (`app/google/`), no Google client libraries.
@@ -136,6 +142,10 @@
 - Chores can't be edited, only deleted and re-added (which loses their check marks), and
   can't be reordered. To-dos can't be edited either.
 - Meals are per week only; there's no list of saved recipes to reuse.
+- Screensaver content doesn't move around; fine for LCDs, but an OLED screen would want
+  it to shift now and then.
+- RSS feeds are parsed with the standard library's XML parser (no `defusedxml`); feed links
+  come from the parent-only Settings page.
 - The keyboard is English QWERTY only; no long-press accents or emoji.
 - Dimming is software only (a black layer); M13 could drive the Pi display's real
   backlight instead.

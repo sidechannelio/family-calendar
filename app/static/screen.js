@@ -1,5 +1,6 @@
 // Wall display only: dim the screen at night and blank it while everyone sleeps; a tap
-// wakes it for a few minutes. Which browser is the wall display is saved in localStorage
+// wakes it for a few minutes. After a while without a touch it switches to the
+// screensaver page, and a tap there goes back. Which browser is the wall display is saved in localStorage
 // ("wallDisplay"), set by the switch in Settings or by opening any page with ?kiosk=1.
 (function () {
   "use strict";
@@ -69,6 +70,10 @@
     try { session.setItem("lastActivity", String(now)); } catch (e) { /* ignore */ }
   }
 
+  // A new session (the kiosk just started) counts as activity, so the screen starts out
+  // awake instead of going straight to sleep or the screensaver.
+  if (!lastActivity()) noteActivity();
+
   var sleepLayer = document.getElementById("screen-sleep");
 
   function state() {
@@ -88,11 +93,23 @@
     root.classList.toggle("dimmed", st === "dimmed");
     if (cfg.dim) root.style.setProperty("--dim", String(1 - cfg.dim[2] / 100));
     try { session.setItem("screenState", st); } catch (e) { /* ignore */ }
+    if (st !== "sleeping") maybeScreensaver();
     if (st === "sleeping" && !wasAsleep) {
       // Nobody's looking: put away open sheets and the keyboard.
       Array.prototype.forEach.call(document.querySelectorAll("dialog[open]"), function (d) { d.close(); });
       if (document.activeElement && document.activeElement !== document.body) document.activeElement.blur();
     }
+  }
+
+  function maybeScreensaver() {
+    if (!isWall() || !cfg.saver || window.location.pathname === "/screensaver") return;
+    if (Date.now() - lastActivity() < cfg.saver * 60 * 1000) return;
+    // Not in the middle of something: an open sheet or a field being typed in.
+    if (document.querySelector("dialog[open]")) return;
+    var active = document.activeElement;
+    if (active && active.matches("input, select, textarea")) return;
+    window.location.href = "/screensaver?back=" +
+      encodeURIComponent(window.location.pathname + window.location.search);
   }
 
   // Any touch counts as activity (capture: before other handlers can stop it).

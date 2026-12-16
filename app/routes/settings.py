@@ -23,10 +23,10 @@ from app.google.http import Transport
 from app.routes.parent import set_parent_cookie
 from app.services import homework as hw
 from app.services import members as people
-from app.services import parent, prefs
+from app.services import parent, prefs, sayings, weather
 from app.services.calendar import load_members
 from app.services.homework import ago
-from app.services.timeutil import parse_utc_str
+from app.services.timeutil import local_today, parse_utc_str
 from app.sync import canvas, google, ics
 
 log = logging.getLogger(__name__)
@@ -90,6 +90,10 @@ def settings_page(
         ],
         "ics_minutes": settings.ics_refresh_minutes,
         "data_dir": str(settings.data_dir),
+        "weather_row": db.execute("SELECT * FROM weather").fetchone(),
+        "weather_now": weather.load(db, local_today(settings.tz, now), now),
+        "saying_source": sayings.source(db),
+        "saying_today": sayings.of_the_day(db, local_today(settings.tz, now)),
     })
 
 
@@ -243,6 +247,72 @@ async def save_options(
     except prefs.OptionsError as e:
         return _back(str(e), section)
     return _back("Saved", section)
+
+
+# ---------- Screensaver: weather place and sayings ----------
+
+@router.post("/settings/weather")
+async def set_weather(
+    request: Request,
+    place: str = Form(""),
+    units: str = Form("fahrenheit"),
+    db: sqlite3.Connection = Depends(get_db),
+    settings: Settings = Depends(get_settings),
+) -> RedirectResponse:
+    fetcher = request.app.state.web_fetcher
+    try:
+        label, lat, lon = await asyncio.to_thread(weather.geocode, place, fetcher)
+        weather.set_place(db, label, lat, lon, units)
+    except weather.WeatherError as e:
+        return _back(str(e), "screensaver")
+    ok = await asyncio.to_thread(weather.refresh, db, settings.app_timezone,
+                                 datetime.now(UTC), fetcher)
+    return _back(f"Weather for {label}" + ("" if ok else ", but the forecast didn't load yet"),
+                 "screensaver")
+
+
+@router.post("/settings/weather/clear")
+def clear_weather(db: sqlite3.Connection = Depends(get_db)) -> RedirectResponse:
+    weather.clear_place(db)
+    return _back("Weather removed", "screensaver")
+
+
+@router.post("/settings/sayings")
+async def set_sayings(
+    request: Request,
+    mode: str = Form("quote"),
+    url: str = Form(""),
+    file: UploadFile | None = None,
+    db: sqlite3.Connection = Depends(get_db),
+    settings: Settings = Depends(get_settings),
+) -> RedirectResponse:
+    content = await file.read(sayings.MAX_BYTES + 1) if file and file.filename else None
+    try:
+        if content:
+            n = sayings.set_file(db, content, mode)
+        elif url.strip():
+            n = await asyncio.to_thread(sayings.set_feed, db, url, mode, datetime.now(UTC),
+                                        request.app.state.web_fetcher)
+        else:
+            raise sayings.SayingError("Paste a feed link or choose a text file")
+    except sayings.SayingError as e:
+        return _back(str(e), "screensaver")
+    # A new source starts today: drop today's pick so it comes from the new one.
+    with db:
+        db.execute("DELETE FROM daily_sayings WHERE day = ?",
+                   (local_today(settings.tz).isoformat(),))
+    kind = ("riddle" if mode == sayings.RIDDLE else "quote") + ("" if n == 1 else "s")
+    return _back(f"Found {n} {kind}" if content else f"Feed has {n} {kind} right now",
+                 "screensaver")
+
+
+@router.post("/settings/sayings/clear")
+def clear_sayings(
+    db: sqlite3.Connection = Depends(get_db),
+    settings: Settings = Depends(get_settings),
+) -> RedirectResponse:
+    sayings.clear(db, local_today(settings.tz))
+    return _back("Quote or riddle of the day removed", "screensaver")
 
 
 def _member_or_none(db: sqlite3.Connection, raw: str) -> int | None:
@@ -422,4 +492,5 @@ def _back(message: str, section: str = "") -> RedirectResponse:
                             status_code=303)
 
 
-SECTIONS = ("members", "parent", "feeds", "google", "calendars", "sync", "screen")
+SECTIONS = ("members", "parent", "feeds", "google", "calendars", "sync", "screen",
+            "screensaver")

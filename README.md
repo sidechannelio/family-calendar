@@ -71,6 +71,7 @@ for those and holds the server-level options that can't be changed from the scre
 | `PARENT_UNLOCK_MINUTES` | `5` | Parent PIN: relock after this long without a parent action |
 | `DIM_ENABLED`, `DIM_START`, `DIM_END`, `DIM_BRIGHTNESS` | `false`, `21:00`, `06:30`, `40` | Screen: night dimming (brightness in %) |
 | `SLEEP_ENABLED`, `SLEEP_START`, `SLEEP_END`, `WAKE_MINUTES` | `false`, `23:00`, `06:00`, `5` | Screen: blank the screen; a tap wakes it for this many minutes |
+| `SCREENSAVER_ENABLED`, `SCREENSAVER_MINUTES` | `true`, `10` | Screensaver: show it after this many minutes without a touch |
 
 `.env` and `data/` are git-ignored. Secrets are never logged (`SecretStr`).
 
@@ -166,6 +167,27 @@ localStorage; phones and laptops are never affected.
   the screen (it doesn't press what's underneath) and keeps it on for `WAKE_MINUTES` after
   the last touch. Open sheets are closed when it goes dark. The page's periodic reload
   doesn't wake it: the state is applied before the first paint.
+
+## Screensaver
+
+On the wall display, after `SCREENSAVER_MINUTES` without a touch (and not while a sheet is
+open or a field is being typed in), the screen switches to `/screensaver`: a dark page with
+the clock, today's events, today's meals, a 3-day forecast and the quote or riddle of the
+day. A tap goes back to the page it came from. Dimming and the off schedule still apply on
+top. When the kiosk browser starts, it counts as a touch, so the screen starts out awake.
+
+Set up under Settings → Screensaver (`app/services/weather.py`, `app/services/sayings.py`):
+
+- **Weather**: a town, ZIP code or "latitude, longitude", looked up once with Open-Meteo's
+  geocoding (free, no account). The forecast is fetched every 30 minutes and stored; if it
+  can't update, the last one stays up (the current temperature is hidden once it's more
+  than 3 hours old).
+- **Quote or riddle of the day**: an RSS/Atom feed link or a text file with one per line,
+  `quote | who said it` or `riddle? | answer` (lines starting with `#` are skipped). Files
+  go through their lines one per day; feeds use their newest entry not shown in the last
+  month and are re-read every 3 hours. For riddles, the next day shows yesterday's riddle
+  with its answer. From a feed, quotes use the entry's text and its title as the author;
+  riddles use the title as the riddle and the text as the answer.
 
 ## Household
 

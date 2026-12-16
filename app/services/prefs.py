@@ -52,6 +52,11 @@ OPTIONS = [
     Option("sleep_end", "until", "time", "screen"),
     Option("wake_minutes", "After a tap, stay on for", "int", "screen",
            "Counted from the last touch.", unit="minutes"),
+    Option("screensaver_enabled", "Show the screensaver when nobody's using the screen",
+           "bool", "screensaver",
+           "Clock, today's events and meals, weather, and the quote or riddle of the day."),
+    Option("screensaver_minutes", "Start it after", "int", "screensaver",
+           "Without a touch.", unit="minutes"),
 ]
 KEYS = {o.key: o for o in OPTIONS}
 

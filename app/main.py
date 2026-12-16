@@ -4,6 +4,7 @@ import asyncio
 import logging
 from collections.abc import AsyncIterator
 from contextlib import asynccontextmanager
+from datetime import UTC, datetime
 from pathlib import Path
 from urllib.parse import quote
 
@@ -17,9 +18,9 @@ from app.config import Settings
 from app.db import connect, migrate, seed_members
 from app.deps import ParentRequired
 from app.google.http import urllib_transport
-from app.routes import events, health, homework, household, parent, views
+from app.routes import events, health, homework, household, parent, screensaver, views
 from app.routes import settings as settings_routes
-from app.services import prefs
+from app.services import prefs, sayings, weather
 from app.services.parent import ParentSessions
 from app.services.timeutil import local_today
 from app.sync import canvas, google, ics
@@ -88,6 +89,9 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         tasks.append(asyncio.create_task(run_periodically(
             "ics", lambda: current().ics_refresh_minutes * 60, lambda: _sync_ics(current()),
         )))
+        tasks.append(asyncio.create_task(run_periodically(
+            "screensaver", lambda: SCREENSAVER_REFRESH_S, lambda: _refresh_screensaver(current()),
+        )))
         yield
         for task in tasks:
             task.cancel()
@@ -100,6 +104,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     app.state.settings = settings  # replaced with the effective settings at startup
     app.state.parent_sessions = ParentSessions()
     app.state.google_transport = urllib_transport
+    app.state.web_fetcher = None  # weather and sayings downloads; tests swap in a fake
     install_auth(app, settings)
 
     @app.exception_handler(ParentRequired)
@@ -120,6 +125,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     app.include_router(views.router)
     app.include_router(homework.router)
     app.include_router(household.router)
+    app.include_router(screensaver.router)
     app.include_router(parent.router)
     app.include_router(settings_routes.page_router)
     app.include_router(settings_routes.router)
@@ -141,6 +147,22 @@ def _sync_google(settings: Settings, transport) -> None:
     conn = connect(settings.db_path)
     try:
         google.sync_all(conn, settings, transport)
+    finally:
+        conn.close()
+
+
+SCREENSAVER_REFRESH_S = 30 * 60
+
+
+def _refresh_screensaver(settings: Settings) -> None:
+    """Weather, the sayings feed, and picking today's saying (so tomorrow can show
+    today's riddle answer even if the screensaver never came on)."""
+    conn = connect(settings.db_path)
+    try:
+        now = datetime.now(UTC)
+        weather.refresh(conn, settings.app_timezone, now)
+        sayings.refresh(conn, now)
+        sayings.of_the_day(conn, local_today(settings.tz, now))
     finally:
         conn.close()
 

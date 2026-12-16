@@ -300,6 +300,66 @@
     {{ options_form('screen', ['screen']) }}
   </section>
 
+  <section class="card" id="screensaver">
+    <h2>Screensaver</h2>
+    <p class="hint">On the wall display only. A tap goes back to what was on screen. Dimming
+      and the off schedule above still apply.</p>
+    {{ notice('screensaver') }}
+    {{ options_form('screensaver', ['screensaver']) }}
+
+    <div class="add-ics">
+      <h3>Weather</h3>
+      {% if weather_row %}
+      <div class="account-row">
+        <p>{{ weather_row.place }} · {{ '°C' if weather_row.units == 'celsius' else '°F' }}
+          {% if weather_now and weather_now.days %}<span class="hint">· today {{ weather_now.days[0].label | lower }}, {{ weather_now.days[0].high }}° / {{ weather_now.days[0].low }}°</span>{% endif %}
+          {% if weather_row.last_error %}<br><span class="error">{{ weather_row.last_error }}</span>{% endif %}
+        </p>
+        <form method="post" action="/settings/weather/clear"><button class="btn btn-small">Remove</button></form>
+      </div>
+      {% endif %}
+      <form method="post" action="/settings/weather" class="field-row">
+        <label>{{ 'Change place' if weather_row else 'Town, ZIP code, or “latitude, longitude”' }}
+          <input name="place" required maxlength="100" autocomplete="off" placeholder="Orlando, Florida"></label>
+        <label>Units
+          <select name="units">
+            <option value="fahrenheit"{% if not weather_row or weather_row.units == 'fahrenheit' %} selected{% endif %}>°F</option>
+            <option value="celsius"{% if weather_row and weather_row.units == 'celsius' %} selected{% endif %}>°C</option>
+          </select>
+        </label>
+        <button class="btn active">Save place</button>
+      </form>
+      <p class="hint">Forecasts come from Open-Meteo (free, no account) and update every 30 minutes.</p>
+    </div>
+
+    <div class="add-ics">
+      <h3>Quote or riddle of the day</h3>
+      {% if saying_source %}
+      <div class="account-row">
+        <p>{{ 'Riddles' if saying_source.mode == 'riddle' else 'Quotes' }} from
+          {{ 'a feed · ' ~ saying_source.url.split('/')[2] if saying_source.url else 'an uploaded file' }}
+          {% if saying_today %}<br><span class="hint">Today: “{{ saying_today.text | truncate(120) }}”</span>{% endif %}
+          {% if saying_source.last_error %}<br><span class="error">{{ saying_source.last_error }}</span>{% endif %}
+        </p>
+        <form method="post" action="/settings/sayings/clear"><button class="btn btn-small">Remove</button></form>
+      </div>
+      {% endif %}
+      <form method="post" action="/settings/sayings" enctype="multipart/form-data">
+        <label>Show
+          <select name="mode">
+            <option value="quote"{% if not saying_source or saying_source.mode == 'quote' %} selected{% endif %}>A quote of the day</option>
+            <option value="riddle"{% if saying_source and saying_source.mode == 'riddle' %} selected{% endif %}>A riddle of the day (answer shown the next day)</option>
+          </select>
+        </label>
+        <label>RSS or Atom feed link <input name="url" type="url" inputmode="url" autocomplete="off" placeholder="https://…/feed.xml"></label>
+        <p class="or">or</p>
+        <label>Text file <input name="file" type="file" accept=".txt,text/plain"></label>
+        <p class="hint">One per line: <code>quote | who said it</code> or <code>riddle? | answer</code>. Lines starting with # are skipped.</p>
+        <button class="btn active">{{ 'Replace' if saying_source else 'Save' }}</button>
+      </form>
+    </div>
+  </section>
+
   <section class="card" id="server">
     <h2>Server</h2>
     <p class="hint">These are set in the server's <code>.env</code> file and need a restart to change.</p>

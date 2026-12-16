@@ -1,0 +1,91 @@
+{% extends "base.html" %}
+{% block title %}Family Calendar{% endblock %}
+{% block topbar %}{% endblock %}
+{% macro icon(name, size=48) %}
+{# Line icons drawn here, not emoji: the Pi's browser may have no color emoji font. #}
+<svg class="wx-icon" width="{{ size }}" height="{{ size }}" viewBox="0 0 48 48" aria-hidden="true">
+  {% if name in ('sun', 'partly') %}
+  <g class="wx-sun"{% if name == 'partly' %} transform="translate(-6 -6) scale(0.8)"{% endif %}>
+    <circle cx="24" cy="24" r="8"/>
+    <path d="M24 6v5M24 37v5M6 24h5M37 24h5M11.3 11.3l3.5 3.5M33.2 33.2l3.5 3.5M11.3 36.7l3.5-3.5M33.2 14.8l3.5-3.5"/>
+  </g>
+  {% endif %}
+  {% if name in ('partly', 'cloud', 'rain', 'snow', 'storm', 'fog') %}
+  <path class="wx-cloud" d="M15 34h19a7 7 0 0 0 0-14 10 10 0 0 0-19-2 8 8 0 0 0 0 16z"/>
+  {% endif %}
+  {% if name == 'rain' %}<path class="wx-rain" d="M17 39l-2 5M25 39l-2 5M33 39l-2 5"/>{% endif %}
+  {% if name == 'snow' %}<path class="wx-snow" d="M17 40h.1M25 43h.1M33 40h.1"/>{% endif %}
+  {% if name == 'storm' %}<path class="wx-storm" d="M25 36l-4 6h6l-4 6"/>{% endif %}
+  {% if name == 'fog' %}<path class="wx-fog" d="M10 40h28M14 45h20"/>{% endif %}
+</svg>
+{% endmacro %}
+{% block body %}
+{# The whole screen is one link back to where the screen was; any tap goes there. #}
+<a class="saver" href="{{ back }}" aria-label="Back to the calendar">
+  <header class="saver-now">
+    <div class="saver-clock" id="clock">{{ now_label }}</div>
+    <div class="saver-date">{{ today.strftime('%A, %B') }} {{ today.day }}</div>
+  </header>
+
+  <section class="saver-weather">
+    {% if weather %}
+    <div class="wx-now">
+      {{ icon(weather.now_icon, 96) }}
+      {% if weather.now_temp is not none %}<span class="wx-temp">{{ weather.now_temp }}{{ weather.unit }}</span>{% endif %}
+      <span class="wx-label">{{ weather.now_label }}<br><span class="saver-muted">{{ weather.place }}{% if weather.stale %} · not updated lately{% endif %}</span></span>
+    </div>
+    <ol class="wx-days">
+      {% for d in weather.days %}
+      <li>
+        <span class="wx-day">{{ 'Today' if d.date == today else d.date.strftime('%a') }}</span>
+        {{ icon(d.icon, 52) }}
+        <span class="wx-range"><b>{{ d.high }}°</b> {{ d.low }}°</span>
+        {% if d.rain_chance %}<span class="saver-muted">{{ d.rain_chance }}% rain</span>{% endif %}
+      </li>
+      {% endfor %}
+    </ol>
+    {% endif %}
+  </section>
+
+  <section class="saver-card">
+    <h2>Today</h2>
+    {% set items = day.all_day + day.timed %}
+    {% if items %}
+    <ul class="saver-events">
+      {% for item in items[:8] %}
+      <li style="--c: {{ item.event.color }}">
+        <span class="saver-time">{{ item.label or ('All day' if item in day.all_day else '') }}</span>
+        <span class="saver-title">{{ item.event.title }}</span>
+      </li>
+      {% endfor %}
+    </ul>
+    {% if items | length > 8 %}<p class="saver-muted">+{{ items | length - 8 }} more</p>{% endif %}
+    {% else %}
+    <p class="saver-muted">Nothing on the calendar today.</p>
+    {% endif %}
+  </section>
+
+  <section class="saver-card">
+    <h2>Meals</h2>
+    <dl class="saver-meals">
+      {% for slot, meal in meals %}
+      <dt>{{ slot | capitalize }}</dt>
+      <dd>{% if meal %}{{ meal.title }}{% else %}<span class="saver-muted">Not planned</span>{% endif %}</dd>
+      {% endfor %}
+    </dl>
+  </section>
+
+  {% if saying %}
+  <section class="saver-saying">
+    {% if saying_mode == 'riddle' %}
+    <h2>Riddle of the day</h2>
+    <p class="saying-text">{{ saying.text }}</p>
+    {% if yesterday %}<p class="saver-muted">Yesterday: {{ yesterday.text }} <b class="saying-answer">{{ yesterday.answer }}</b></p>{% endif %}
+    {% else %}
+    <p class="saying-text">“{{ saying.text }}”</p>
+    {% if saying.attribution %}<p class="saver-muted">— {{ saying.attribution }}</p>{% endif %}
+    {% endif %}
+  </section>
+  {% endif %}
+</a>
+{% endblock %}
