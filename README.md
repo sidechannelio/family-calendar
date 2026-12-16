@@ -150,6 +150,12 @@ Data conventions:
   `docker compose exec calendar python -m app.cli clear-pin` (or `uv run python -m app.cli
   clear-pin` locally), then set a new one in Settings. `set-pin` sets one directly.
 
+## Appearance
+
+Settings → Appearance → **Theme**: Light (default), Dark, or Match each device, which
+follows each screen's, phone's or laptop's own light/dark setting. It's one setting for the
+whole household. The screensaver is always dark.
+
 ## Wall display
 
 The kiosk screen has no keyboard, so a few things run only on the browser marked as the
@@ -353,5 +359,5 @@ This holds a child's schedule. Plan:
 
 - On the LAN the kiosk opens `http://<server-ip>:8765` with no login (`AUTH_MODE=none`).
 - Nothing is exposed to the internet except through Cloudflare Tunnel + Cloudflare Access
-  on `calendar.example.com` (Milestone 14). An app-level check (Cloudflare Access JWT or
+  on `calendar.example.com` (Milestone 27). An app-level check (Cloudflare Access JWT or
   a kiosk device token) can be switched on via `AUTH_MODE` without touching routes.

@@ -14,8 +14,23 @@
 | 10 | Touch input and screen schedule: in-page keyboard, night dimming, sleep schedule | Done |
 | 11 | Household: shopping list, to-dos, recurring chores, meal planner | Done |
 | 12 | Screensaver: today's schedule, today's meals, 3-day weather, quote or riddle of the day | Done |
-| 13 | Kiosk: Pi 3 setup script (autostart, hidden cursor, power-loss recovery) | Next |
-| 14 | Deploy and harden: Arcane stack on homeserver, Cloudflare Access, DB backups | |
+| 13 | Dark mode: Light, Dark or Match each device, in Settings → Appearance | Done |
+| 14 | Canvas links open the assignment (or the course's grades), not the Canvas calendar | Next |
+| 15 | Homework remembers the last student tab | |
+| 16 | Homework month view: check off and change statuses from the day sheet | |
+| 17 | First Canvas sync doesn't flood Overdue with old items | |
+| 18 | Recurring Google events: "This and following events" | |
+| 19 | Google edits: detect conflicting changes (etag) instead of last-write-wins | |
+| 20 | Edit chores and to-dos; reorder chores | |
+| 21 | Meals: saved recipes to reuse | |
+| 22 | RSS feeds parsed with `defusedxml` | |
+| 23 | On-screen keyboard: long-press accents and emoji | |
+| 24 | Screensaver content shifts now and then (OLED burn-in) | |
+| 25 | Hardware dimming: drive the Pi display's backlight | |
+| 26 | Kiosk: Pi 3 setup script (autostart, hidden cursor, power-loss recovery) | |
+| 27 | Package, deploy and harden: Docker build, Arcane stack on homeserver, Cloudflare Access, DB backups | |
+
+Order of 14–25 set 2026-12-15 (14 is highest priority). 26 and 27 come last.
 
 ### Milestone details (approved 2026-12-15)
 
@@ -70,6 +85,82 @@
   next day.
 - Dimming and sleep schedule from M10 apply on top.
 
+**13. Dark mode**
+- One household setting, Settings → Appearance: Light (default), Dark, or Match each device
+  (follows each screen's own light/dark setting).
+
+### Milestones 14–27 (added 2026-12-15; details to confirm before each starts)
+
+**14. Canvas links go to the assignment**
+- Today "Canvas" links use the feed's item URL, which opens the Canvas calendar
+  (`/calendar?include_contexts=course_<course id>&…#assignment_<id>`).
+- That URL already holds both ids, so the link can be built as
+  `https://<school host>/courses/<course id>/assignments/<assignment id>` with no Canvas
+  API or token. Overrides (`event-assignment-override-*`) carry the same assignment id.
+- If there's a course id but no assignment id: `/courses/<course id>/grades`. If neither,
+  keep the feed URL.
+- To check on the real school: the assignment page opens for a parent (observer) account
+  and for the student; the grades page for an observer may need the student picked.
+- Existing rows get the new link on the next sync (or computed when shown, so no migration).
+
+**15. Homework remembers the last student tab**
+- Opening Homework (and the homework month view) goes to the student chosen last on that
+  screen, not always the first.
+
+**16. Homework month view check-offs**
+- The day sheet in the homework month view offers the same check-off and status actions as
+  List (Submitted, Blocked, Locked, Expired; parent approve / send back).
+
+**17. First Canvas sync**
+- The feed has no submission status, so a new feed's past items (up to
+  HOMEWORK_OVERDUE_DAYS) all show as overdue until checked off.
+- Option to decide: items already past due when a feed is first added start as Completed
+  (or hidden), or a one-time "Already done?" list lets a parent clear them in one go.
+
+**18. "This and following events"**
+- Third choice when editing or deleting a recurring Google event: split the series at this
+  occurrence (end the old RRULE with UNTIL, create a new series from here).
+
+**19. Google edit conflicts**
+- Send the event's etag with edits (`If-Match`); if Google says it changed, show the latest
+  version and ask before overwriting.
+
+**20. Edit chores and to-dos; reorder chores**
+- Chores: change name, assignee and schedule without losing check marks; parent mode, like
+  adding. Drag or up/down to reorder.
+- To-dos: edit text, assignee and due date.
+
+**21. Saved recipes**
+- Keep meals as recipes (name, ingredients) to pick when planning a week; ingredients still
+  go to the shopping list.
+
+**22. `defusedxml` for RSS**
+- Parse sayings feeds with `defusedxml` instead of the standard library parser.
+
+**23. Keyboard accents and emoji**
+- Long-press a letter for accented versions; an emoji page. Needs an emoji font on the Pi
+  (or a small built-in set).
+
+**24. Screensaver shift**
+- Move the screensaver layout a little every few minutes so nothing stays lit in one place.
+
+**25. Hardware dimming**
+- Drive the Pi display's real backlight for night dimming and screen off, instead of (or as
+  well as) the black overlay. Needs a small helper on the Pi; ties in with 26.
+
+**26. Kiosk**
+- Pi 3 setup script: browser autostart on `/?kiosk=1`, hidden cursor, recovery after a
+  power cut.
+
+**27. Package, deploy and harden**
+- Run the Docker build (never run yet). Decide GHCR image vs. building on homeserver.
+- Arcane stack on homeserver, Cloudflare Tunnel + Access on `calendar.example.com`,
+  DB backups.
+- Turn on an app-level check via `AUTH_MODE` (Cloudflare Access JWT or kiosk device token).
+- Settings fetches user-supplied .ics links: with auth on, also consider blocking
+  private-network addresses.
+- Set `SEED_SAMPLE_DATA=false` once Google is connected.
+
 ## Decisions
 
 - Port 8765 (8080 is taken on homeserver).
@@ -88,7 +179,7 @@
 - On-screen keyboard is built into the page, not an OS keyboard (`app/static/keyboard.js`).
 - Keyboard, dimming and sleep run only in the browser marked as the wall display
   (localStorage `wallDisplay`, set by the Settings switch or `?kiosk=1`), so phones and
-  laptops keep their own keyboards and never blank. M13's kiosk launch should open
+  laptops keep their own keyboards and never blank. M26's kiosk launch should open
   `/?kiosk=1`.
 - Dimming is a black overlay (cheap on a Pi), not a CSS filter on the page; open sheets get
   a brightness filter because they sit above it in the top layer.
@@ -136,29 +227,14 @@
   sync tokens work and infinite series stay bounded to the display window.
 - Google: one OAuth sign-in (Parent A's account), which has edit access to all family calendars,
   including the shared "Family" calendar owned by Parent B's account.
-
-## Open items
-
-- Chores can't be edited, only deleted and re-added (which loses their check marks), and
-  can't be reordered. To-dos can't be edited either.
-- Meals are per week only; there's no list of saved recipes to reuse.
-- Screensaver content doesn't move around; fine for LCDs, but an OLED screen would want
-  it to shift now and then.
-- RSS feeds are parsed with the standard library's XML parser (no `defusedxml`); feed links
-  come from the parent-only Settings page.
-- The keyboard is English QWERTY only; no long-press accents or emoji.
-- Dimming is software only (a black layer); M13 could drive the Pi display's real
-  backlight instead.
-- Canvas feed has no submission status: on first sync, a month of past items show as
-  overdue until checked off (limited to HOMEWORK_OVERDUE_DAYS).
-- Homework month view is read-only (tap a day to see statuses); check-offs happen in List.
-- Homework opens on the first student; it doesn't remember the last tab chosen.
-- Sample events: turn off with SEED_SAMPLE_DATA=false once Google is connected.
 - Colors: Google event color > person color (Settings → Family) > Google calendar color for
   "Family" calendars. Events on the shared Family calendar without their own color use the
   Family calendar's Google color (purple), not gray.
-- Recurring "this and following events" isn't offered (only one / whole series).
-- Edits are last-write-wins (no etag check).
-- Hosting: GitHub repo; decide GHCR image vs. build on homeserver before M14.
-- Public release: adding .ics links from Settings means the server fetches user-supplied
-  URLs; require auth (AUTH_MODE) and consider blocking private-network addresses.
+- Theme: `theme` option in `app_settings`, written as `<html data-theme>` by the server so
+  there's no flash. All colors in `app.css` are tokens on `:root`; dark values apply for
+  `data-theme=dark`, and for `system` under `prefers-color-scheme: dark`. The screensaver
+  is always dark.
+
+## Open items
+
+All earlier open items are now milestones 14–27.
