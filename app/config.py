@@ -9,7 +9,7 @@ from pathlib import Path
 from typing import Literal
 from zoneinfo import ZoneInfo
 
-from pydantic import Field, SecretStr, field_validator
+from pydantic import Field, SecretStr, field_validator, model_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 # Named colors chosen to stay distinguishable from across a room.
@@ -59,7 +59,11 @@ class Settings(BaseSettings):
     app_timezone: str = "America/New_York"
     family_members: str = ""  # first run only; empty = start with no members (add in Settings)
     seed_sample_data: bool = True
-    auth_mode: Literal["none"] = "none"
+    # "cloudflare-access": requests that came through Cloudflare must carry a valid Access
+    # token (app/auth.py). Needs the team domain and the Access application's AUD tag.
+    auth_mode: Literal["none", "cloudflare-access"] = "none"
+    cf_access_team_domain: str = ""  # e.g. "myteam.cloudflareaccess.com"
+    cf_access_aud: str = ""
     canvas_ics_url: SecretStr = SecretStr("")
     canvas_refresh_minutes: int = Field(30, ge=5)
     homework_member: str = ""  # whose homework it is; their color tints the panel
@@ -101,6 +105,21 @@ class Settings(BaseSettings):
         if not _CLOCK.match(v):
             raise ValueError("use a time like 21:30")
         return v
+
+    @field_validator("cf_access_team_domain")
+    @classmethod
+    def _bare_domain(cls, v: str) -> str:
+        return v.strip().removeprefix("https://").removeprefix("http://").strip("/")
+
+    @model_validator(mode="after")
+    def _access_configured(self) -> Settings:
+        if self.auth_mode == "cloudflare-access" and not (
+            self.cf_access_team_domain and self.cf_access_aud.strip()
+        ):
+            raise ValueError(
+                "AUTH_MODE=cloudflare-access needs CF_ACCESS_TEAM_DOMAIN and CF_ACCESS_AUD"
+            )
+        return self
 
     @field_validator("family_members")
     @classmethod

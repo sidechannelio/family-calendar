@@ -17,8 +17,8 @@
 | 13 | Dark mode: Light, Dark or Match each device, in Settings → Appearance | Done |
 | 14 | Canvas links open the assignment (or the course's grades), not the Canvas calendar | Done (opening it from a parent's Canvas account not yet checked) |
 | 15 | Deploy: image built by GitHub Actions to GHCR, Arcane stack on homeserver, Cloudflare Tunnel | Done |
-| 16 | Protect remote access: Cloudflare Access in front of the tunnel, and the app checks Access's token | Next: Access is live (2026-12-18); app-side check to do |
-| 17 | Homework remembers the last student tab | |
+| 16 | Protect remote access: Cloudflare Access in front of the tunnel, and the app checks Access's token | Done (app check needs deploying with AUTH_MODE set) |
+| 17 | Homework remembers the last student tab | Next |
 | 18 | Homework month view: check off and change statuses from the day sheet | |
 | 19 | First Canvas sync doesn't flood Overdue with old items | |
 | 20 | Recurring Google events: "This and following events" | |
@@ -125,7 +125,10 @@ Order of 14 and 17–27 set 2026-12-15; 16 added first on 2026-12-17 when the tu
   `Cf-Ray`) without a valid token get 403. Requests straight to port 8765 on the LAN (the
   kiosk) have no Cloudflare headers and stay open, since the port isn't published to the
   internet.
-- `/healthz` stays open for the container health check.
+- `/healthz` stays open for the container health check (and `/static/`).
+- Done: `AUTH_MODE=cloudflare-access` with `CF_ACCESS_TEAM_DOMAIN`/`CF_ACCESS_AUD`
+  (PyJWT; keys cached an hour, refetched on rotation). Cookie `CF_Authorization` is
+  accepted when the header is missing. Key fetch failure is 503 (fails closed).
 - To decide: whether the kiosk later gets a device token too, so the LAN isn't trusted.
 
 **17. Homework remembers the last student tab**
@@ -187,7 +190,9 @@ Order of 14 and 17–27 set 2026-12-15; 16 added first on 2026-12-17 when the tu
 
 - Port 8765 (8080 is taken on homeserver).
 - Week starts Sunday. Layout: seven day columns with event lists plus a homework panel.
-- LAN access without login for now; `AUTH_MODE` in `app/auth.py` is the hook for adding auth.
+- Remote access: Cloudflare Tunnel + Access, and `AUTH_MODE=cloudflare-access` makes the app
+  verify Access's token on anything that came through Cloudflare. The LAN (kiosk) stays
+  open; the container port must never be published to the internet.
 - Family names and colors are managed in Settings (database). `FAMILY_MEMBERS` in `.env`
   only seeds the first run, so names stay out of the repo.
 - Settings options are stored in `app_settings` and layered over `.env`

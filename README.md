@@ -50,7 +50,9 @@ for those and holds the server-level options that can't be changed from the scre
 |---|---|---|
 | `DATA_DIR` | `./data` | Container uses `/data` |
 | `APP_TIMEZONE` | `America/New_York` | All day boundaries are computed in this zone |
-| `AUTH_MODE` | `none` | Open on the LAN. Auth modes plug into `app/auth.py` later |
+| `AUTH_MODE` | `none` | `none`: open (LAN only). `cloudflare-access`: requests through Cloudflare need a valid Access token (see Access and privacy) |
+| `CF_ACCESS_TEAM_DOMAIN` | empty | For `cloudflare-access`: `<team>.cloudflareaccess.com` |
+| `CF_ACCESS_AUD` | empty | For `cloudflare-access`: the Access application's AUD tag |
 | `SEED_SAMPLE_DATA` | `true` | Sample events for the current week; `false` removes them |
 | `CANVAS_ICS_URL` | empty | Legacy single Canvas feed. Moved once into Settings → Homework feeds for the first student at startup; remove it from `.env` afterwards |
 | `HOMEWORK_MEMBER` | empty | First run only: marks this member as a student |
@@ -373,9 +375,17 @@ school, sports, work) or an exported `.ics` file, assigned to a person or the wh
 
 ## Access and privacy
 
-This holds a child's schedule. Plan:
+This holds a child's schedule.
 
-- On the LAN the kiosk opens `http://<server-ip>:8765` with no login (`AUTH_MODE=none`).
-- Nothing is exposed to the internet except through Cloudflare Tunnel + Cloudflare Access
-  on `calendar.example.com` (Milestone 16). An app-level check (Cloudflare Access JWT or
-  a kiosk device token) can be switched on via `AUTH_MODE` without touching routes.
+- On the LAN the kiosk opens `http://<server-ip>:8765` with no login.
+- From the internet it's reachable only through a Cloudflare Tunnel on
+  `calendar.example.com`, with a Cloudflare Access application in front that allows only
+  the family's email addresses. **Never publish the container's port to the internet.**
+- With `AUTH_MODE=cloudflare-access` (plus `CF_ACCESS_TEAM_DOMAIN` and `CF_ACCESS_AUD`),
+  the app checks that too: any request carrying Cloudflare's headers (`Cf-Ray`,
+  `Cf-Connecting-IP`) must have a valid Access token (`Cf-Access-Jwt-Assertion`, or the
+  `CF_Authorization` cookie): RS256, signed by the team's published keys, for this
+  application's AUD, not expired. Otherwise 403, or 503 if the keys can't be fetched.
+  So if Access is ever removed or misconfigured, the tunnel shows nothing.
+  `/healthz` and `/static/` stay open. Requests without Cloudflare headers (the kiosk, on
+  the LAN) are trusted. `app/auth.py`.
