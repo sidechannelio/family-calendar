@@ -16,21 +16,23 @@
 | 12 | Screensaver: today's schedule, today's meals, 3-day weather, quote or riddle of the day | Done |
 | 13 | Dark mode: Light, Dark or Match each device, in Settings → Appearance | Done |
 | 14 | Canvas links open the assignment (or the course's grades), not the Canvas calendar | Done (opening it from a parent's Canvas account not yet checked) |
-| 15 | Homework remembers the last student tab | Next |
-| 16 | Homework month view: check off and change statuses from the day sheet | |
-| 17 | First Canvas sync doesn't flood Overdue with old items | |
-| 18 | Recurring Google events: "This and following events" | |
-| 19 | Google edits: detect conflicting changes (etag) instead of last-write-wins | |
-| 20 | Edit chores and to-dos; reorder chores | |
-| 21 | Meals: saved recipes to reuse | |
-| 22 | RSS feeds parsed with `defusedxml` | |
-| 23 | On-screen keyboard: long-press accents and emoji | |
-| 24 | Screensaver content shifts now and then (OLED burn-in) | |
-| 25 | Hardware dimming: drive the Pi display's backlight | |
-| 26 | Kiosk: Pi 3 setup script (autostart, hidden cursor, power-loss recovery) | |
-| 27 | Package, deploy and harden: Docker build, Arcane stack on homeserver, Cloudflare Access, DB backups | |
+| 15 | Deploy: image built by GitHub Actions to GHCR, Arcane stack on homeserver, Cloudflare Tunnel | Done |
+| 16 | Protect remote access: Cloudflare Access in front of the tunnel, and the app checks Access's token | Next: Access is live (2026-12-18); app-side check to do |
+| 17 | Homework remembers the last student tab | |
+| 18 | Homework month view: check off and change statuses from the day sheet | |
+| 19 | First Canvas sync doesn't flood Overdue with old items | |
+| 20 | Recurring Google events: "This and following events" | |
+| 21 | Google edits: detect conflicting changes (etag) instead of last-write-wins | |
+| 22 | Edit chores and to-dos; reorder chores | |
+| 23 | Meals: saved recipes to reuse | |
+| 24 | RSS feeds parsed with `defusedxml` | |
+| 25 | On-screen keyboard: long-press accents and emoji | |
+| 26 | Screensaver content shifts now and then (OLED burn-in) | |
+| 27 | Hardware dimming: drive the Pi display's backlight | |
+| 28 | Kiosk: Pi 3 setup script (autostart, hidden cursor, power-loss recovery) | |
+| 29 | Harden: DB backups, .ics fetches can't reach private addresses, Google sign-in on the public address | |
 
-Order of 14–25 set 2026-12-15 (14 is highest priority). 26 and 27 come last.
+Order of 14 and 17–27 set 2026-12-15; 16 added first on 2026-12-17 when the tunnel went live without a login. 28 and 29 come last.
 
 ### Milestone details (approved 2026-12-15)
 
@@ -89,7 +91,7 @@ Order of 14–25 set 2026-12-15 (14 is highest priority). 26 and 27 come last.
 - One household setting, Settings → Appearance: Light (default), Dark, or Match each device
   (follows each screen's own light/dark setting).
 
-### Milestones 14–27 (added 2026-12-15; details to confirm before each starts)
+### Milestones 14–29 (added 2026-12-15; details to confirm before each starts)
 
 **14. Canvas links go to the assignment**
 - Today "Canvas" links use the feed's item URL, which opens the Canvas calendar
@@ -104,63 +106,82 @@ Order of 14–25 set 2026-12-15 (14 is highest priority). 26 and 27 come last.
 - Done: the link is computed when items are loaded (`item_link`), so stored rows keep the
   feed's URL and no migration or re-sync is needed. Links that aren't http(s) are dropped.
 
-**15. Homework remembers the last student tab**
+**15. Deploy** (done 2026-12-16)
+- `.github/workflows/image.yml`: tests, then builds `ghcr.io/sidechannelio/family-calendar`
+  (public package). `deploy/compose.yaml` runs it in Arcane on homeserver; the dev database
+  was copied into the `calendar-data` volume.
+- Cloudflare Tunnel publishes `calendar.example.com`. It went live with no login in front
+  of it: anyone with the address could see and change everything but Settings. Hence 16.
+
+**16. Protect remote access**
+- Done 2026-12-18 (no code): Access application "Family Calendar" on the tunnel's
+  hostname, policy "Family calendar - family members" allowing only the four family email
+  addresses, 1-month session. Checked from outside: every path, including `/healthz`,
+  static files and POSTs, redirects to the Access sign-in.
+- App side, as a second lock if Access is ever misconfigured or removed:
+  `AUTH_MODE=cloudflare-access` verifies the `Cf-Access-Jwt-Assertion` header (RS256,
+  the team's public keys from `https://<team>.cloudflareaccess.com/cdn-cgi/access/certs`,
+  audience = the application's AUD tag). Requests that came through Cloudflare (they carry
+  `Cf-Ray`) without a valid token get 403. Requests straight to port 8765 on the LAN (the
+  kiosk) have no Cloudflare headers and stay open, since the port isn't published to the
+  internet.
+- `/healthz` stays open for the container health check.
+- To decide: whether the kiosk later gets a device token too, so the LAN isn't trusted.
+
+**17. Homework remembers the last student tab**
 - Opening Homework (and the homework month view) goes to the student chosen last on that
   screen, not always the first.
 
-**16. Homework month view check-offs**
+**18. Homework month view check-offs**
 - The day sheet in the homework month view offers the same check-off and status actions as
   List (Submitted, Blocked, Locked, Expired; parent approve / send back).
 
-**17. First Canvas sync**
+**19. First Canvas sync**
 - The feed has no submission status, so a new feed's past items (up to
   HOMEWORK_OVERDUE_DAYS) all show as overdue until checked off.
 - Option to decide: items already past due when a feed is first added start as Completed
   (or hidden), or a one-time "Already done?" list lets a parent clear them in one go.
 
-**18. "This and following events"**
+**20. "This and following events"**
 - Third choice when editing or deleting a recurring Google event: split the series at this
   occurrence (end the old RRULE with UNTIL, create a new series from here).
 
-**19. Google edit conflicts**
+**21. Google edit conflicts**
 - Send the event's etag with edits (`If-Match`); if Google says it changed, show the latest
   version and ask before overwriting.
 
-**20. Edit chores and to-dos; reorder chores**
+**22. Edit chores and to-dos; reorder chores**
 - Chores: change name, assignee and schedule without losing check marks; parent mode, like
   adding. Drag or up/down to reorder.
 - To-dos: edit text, assignee and due date.
 
-**21. Saved recipes**
+**23. Saved recipes**
 - Keep meals as recipes (name, ingredients) to pick when planning a week; ingredients still
   go to the shopping list.
 
-**22. `defusedxml` for RSS**
+**24. `defusedxml` for RSS**
 - Parse sayings feeds with `defusedxml` instead of the standard library parser.
 
-**23. Keyboard accents and emoji**
+**25. Keyboard accents and emoji**
 - Long-press a letter for accented versions; an emoji page. Needs an emoji font on the Pi
   (or a small built-in set).
 
-**24. Screensaver shift**
+**26. Screensaver shift**
 - Move the screensaver layout a little every few minutes so nothing stays lit in one place.
 
-**25. Hardware dimming**
+**27. Hardware dimming**
 - Drive the Pi display's real backlight for night dimming and screen off, instead of (or as
-  well as) the black overlay. Needs a small helper on the Pi; ties in with 26.
+  well as) the black overlay. Needs a small helper on the Pi; ties in with 28.
 
-**26. Kiosk**
+**28. Kiosk**
 - Pi 3 setup script: browser autostart on `/?kiosk=1`, hidden cursor, recovery after a
   power cut.
 
-**27. Package, deploy and harden**
-- Run the Docker build (never run yet). Decide GHCR image vs. building on homeserver.
-- Arcane stack on homeserver, Cloudflare Tunnel + Access on `calendar.example.com`,
-  DB backups.
-- Turn on an app-level check via `AUTH_MODE` (Cloudflare Access JWT or kiosk device token).
-- Settings fetches user-supplied .ics links: with auth on, also consider blocking
-  private-network addresses.
-- Set `SEED_SAMPLE_DATA=false` once Google is connected.
+**29. Harden**
+- DB backups of the `calendar-data` volume (SQLite backup, kept off the server).
+- Settings fetches user-supplied .ics links: block private-network addresses.
+- Google sign-in redirect URI is still `http://localhost:8765/...`; move it to the public
+  address (behind Access) so reconnecting doesn't need an SSH tunnel.
 
 ## Decisions
 
@@ -180,7 +201,7 @@ Order of 14–25 set 2026-12-15 (14 is highest priority). 26 and 27 come last.
 - On-screen keyboard is built into the page, not an OS keyboard (`app/static/keyboard.js`).
 - Keyboard, dimming and sleep run only in the browser marked as the wall display
   (localStorage `wallDisplay`, set by the Settings switch or `?kiosk=1`), so phones and
-  laptops keep their own keyboards and never blank. M26's kiosk launch should open
+  laptops keep their own keyboards and never blank. M28's kiosk launch should open
   `/?kiosk=1`.
 - Dimming is a black overlay (cheap on a Pi), not a CSS filter on the page; open sheets get
   a brightness filter because they sit above it in the top layer.
@@ -238,4 +259,4 @@ Order of 14–25 set 2026-12-15 (14 is highest priority). 26 and 27 come last.
 
 ## Open items
 
-All earlier open items are now milestones 14–27.
+All earlier open items are now milestones 14–29.

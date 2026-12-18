@@ -377,5 +377,5 @@ This holds a child's schedule. Plan:
 
 - On the LAN the kiosk opens `http://<server-ip>:8765` with no login (`AUTH_MODE=none`).
 - Nothing is exposed to the internet except through Cloudflare Tunnel + Cloudflare Access
-  on `calendar.example.com` (Milestone 27). An app-level check (Cloudflare Access JWT or
+  on `calendar.example.com` (Milestone 16). An app-level check (Cloudflare Access JWT or
   a kiosk device token) can be switched on via `AUTH_MODE` without touching routes.
