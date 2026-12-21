@@ -20,19 +20,20 @@
 | 16 | Protect remote access: Cloudflare Access in front of the tunnel, and the app checks Access's token | Done |
 | 17 | Homework remembers the last student tab | Done |
 | 18 | Homework month view: check off and change statuses from the day sheet | Done |
-| 19 | First Canvas sync doesn't flood Overdue with old items | Next |
-| 20 | Recurring Google events: "This and following events" | |
-| 21 | Google edits: detect conflicting changes (etag) instead of last-write-wins | |
-| 22 | Edit chores and to-dos; reorder chores | |
-| 23 | Meals: saved recipes to reuse | |
-| 24 | RSS feeds parsed with `defusedxml` | |
-| 25 | On-screen keyboard: long-press accents and emoji | |
+| 19 | Edit chores and to-dos; reorder chores | Next (batch 19–22) |
+| 20 | Meals: saved recipes to reuse | |
+| 21 | RSS feeds parsed with `defusedxml` | |
+| 22 | On-screen keyboard: long-press accents and emoji | |
+| 23 | First Canvas sync doesn't flood Overdue with old items | |
+| 24 | Recurring Google events: "This and following events" | |
+| 25 | Google edits: detect conflicting changes (etag) instead of last-write-wins | |
 | 26 | Screensaver content shifts now and then (OLED burn-in) | |
 | 27 | Hardware dimming: drive the Pi display's backlight | |
 | 28 | Kiosk: Pi 3 setup script (autostart, hidden cursor, power-loss recovery) | |
 | 29 | Harden: DB backups, .ics fetches can't reach private addresses, Google sign-in on the public address | |
 
 Order of 14 and 17–27 set 2026-12-15; 16 added first on 2026-12-17 when the tunnel went live without a login. 28 and 29 come last.
+2026-12-21: chores and to-dos, recipes, `defusedxml` and keyboard accents (19–22) moved ahead as one batch; the Canvas and Google items follow as 23–25.
 
 ### Milestone details (approved 2026-12-15)
 
@@ -148,35 +149,35 @@ Order of 14 and 17–27 set 2026-12-15; 16 added first on 2026-12-17 when the tu
 - Found while checking: at phone width the month grid (homework and calendar) is wider
   than the screen and clipped on the right. Not a regression; needs its own fix.
 
-**19. First Canvas sync**
+**19. Edit chores and to-dos; reorder chores**
+- Chores: change name, assignee and schedule without losing check marks; parent mode, like
+  adding. Drag or up/down to reorder.
+- To-dos: edit text, assignee and due date.
+
+**20. Saved recipes**
+- Keep meals as recipes (name, ingredients) to pick when planning a week; ingredients still
+  go to the shopping list.
+
+**21. `defusedxml` for RSS**
+- Parse sayings feeds with `defusedxml` instead of the standard library parser.
+
+**22. Keyboard accents and emoji**
+- Long-press a letter for accented versions; an emoji page. Needs an emoji font on the Pi
+  (or a small built-in set).
+
+**23. First Canvas sync**
 - The feed has no submission status, so a new feed's past items (up to
   HOMEWORK_OVERDUE_DAYS) all show as overdue until checked off.
 - Option to decide: items already past due when a feed is first added start as Completed
   (or hidden), or a one-time "Already done?" list lets a parent clear them in one go.
 
-**20. "This and following events"**
+**24. "This and following events"**
 - Third choice when editing or deleting a recurring Google event: split the series at this
   occurrence (end the old RRULE with UNTIL, create a new series from here).
 
-**21. Google edit conflicts**
+**25. Google edit conflicts**
 - Send the event's etag with edits (`If-Match`); if Google says it changed, show the latest
   version and ask before overwriting.
-
-**22. Edit chores and to-dos; reorder chores**
-- Chores: change name, assignee and schedule without losing check marks; parent mode, like
-  adding. Drag or up/down to reorder.
-- To-dos: edit text, assignee and due date.
-
-**23. Saved recipes**
-- Keep meals as recipes (name, ingredients) to pick when planning a week; ingredients still
-  go to the shopping list.
-
-**24. `defusedxml` for RSS**
-- Parse sayings feeds with `defusedxml` instead of the standard library parser.
-
-**25. Keyboard accents and emoji**
-- Long-press a letter for accented versions; an emoji page. Needs an emoji font on the Pi
-  (or a small built-in set).
 
 **26. Screensaver shift**
 - Move the screensaver layout a little every few minutes so nothing stays lit in one place.
