@@ -15,11 +15,11 @@
 | 11 | Household: shopping list, to-dos, recurring chores, meal planner | Done |
 | 12 | Screensaver: today's schedule, today's meals, 3-day weather, quote or riddle of the day | Done |
 | 13 | Dark mode: Light, Dark or Match each device, in Settings → Appearance | Done |
-| 14 | Canvas links open the assignment (or the course's grades), not the Canvas calendar | Done (opening it from a parent's Canvas account not yet checked) |
+| 14 | Canvas links open the assignment (or the course's grades), not the Canvas calendar | Done |
 | 15 | Deploy: image built by GitHub Actions to GHCR, Arcane stack on homeserver, Cloudflare Tunnel | Done |
-| 16 | Protect remote access: Cloudflare Access in front of the tunnel, and the app checks Access's token | Done (app check needs deploying with AUTH_MODE set) |
-| 17 | Homework remembers the last student tab | Next |
-| 18 | Homework month view: check off and change statuses from the day sheet | |
+| 16 | Protect remote access: Cloudflare Access in front of the tunnel, and the app checks Access's token | Done |
+| 17 | Homework remembers the last student tab | Done |
+| 18 | Homework month view: check off and change statuses from the day sheet | Next |
 | 19 | First Canvas sync doesn't flood Overdue with old items | |
 | 20 | Recurring Google events: "This and following events" | |
 | 21 | Google edits: detect conflicting changes (etag) instead of last-write-wins | |
@@ -134,6 +134,9 @@ Order of 14 and 17–27 set 2026-12-15; 16 added first on 2026-12-17 when the tu
 **17. Homework remembers the last student tab**
 - Opening Homework (and the homework month view) goes to the student chosen last on that
   screen, not always the first.
+- Done: a per-device cookie (`hw_student`, path `/homework`, ~13 months) set whenever a
+  student is shown; List and Month share it. Each phone and the wall keep their own. A
+  student who's been removed falls back to the first tab.
 
 **18. Homework month view check-offs**
 - The day sheet in the homework month view offers the same check-off and status actions as

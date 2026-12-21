@@ -112,3 +112,27 @@ def test_homework_month_colors_items_by_status(mclient):
     assert "Next year" in r.text and "Poster" not in r.text  # grid starts Dec 27
     day = mclient.get(f"/homework/day?student={student}&date=2026-12-11")
     assert "Lab report" in day.text and "Completed" in day.text
+
+
+def test_homework_remembers_the_last_student(mclient):
+    db = connect(mclient.app.state.settings.db_path)
+    first, _ = student_feed(db, "Charlie")
+    second, _ = student_feed(db, "Delta", url="https://school.example.com/feeds/d.ics")
+    db.close()
+
+    def current(r):
+        return re.search(r'class="student-tab active"[^>]*>\s*(\w+)', r.text).group(1)
+
+    assert current(mclient.get("/homework")) == "Charlie"  # nothing remembered: the first
+    assert current(mclient.get(f"/homework?student={second}")) == "Delta"
+    assert current(mclient.get("/homework")) == "Delta"
+    assert current(mclient.get("/homework/month")) == "Delta"  # List and Month share it
+    assert current(mclient.get(f"/homework/month?student={first}")) == "Charlie"
+    assert current(mclient.get("/homework")) == "Charlie"
+
+    mclient.cookies.clear()
+    mclient.cookies.set("hw_student", "999")  # a student removed since: fall back
+    assert current(mclient.get("/homework")) == "Charlie"
+    mclient.cookies.clear()
+    mclient.cookies.set("hw_student", "nonsense")
+    assert current(mclient.get("/homework")) == "Charlie"

@@ -9,10 +9,11 @@ from datetime import UTC, date, datetime, timedelta
 from typing import Annotated
 
 from fastapi import APIRouter, Depends, Form, HTTPException, Query, Request
-from fastapi.responses import HTMLResponse
+from fastapi.responses import HTMLResponse, Response
 
 from app.config import Settings
 from app.deps import get_db, get_settings, parent_state, require_parent, templates
+from app.models import Member
 from app.routes.common import page_context
 from app.routes.views import month_nav, month_range
 from app.services import homework as hw
@@ -20,6 +21,26 @@ from app.services.timeutil import local_today, month_start
 from app.sync import canvas
 
 router = APIRouter(prefix="/homework")
+
+# Each device remembers the student it last looked at, so a kid's phone opens on their own tab.
+STUDENT_COOKIE = "hw_student"
+STUDENT_COOKIE_AGE = 400 * 24 * 3600  # the most browsers allow
+
+
+def chosen_student(request: Request, student: int | None) -> int | None:
+    """The student asked for, else the one this device last looked at."""
+    if student is not None:
+        return student
+    raw = request.cookies.get(STUDENT_COOKIE, "")
+    return int(raw) if raw.isdigit() else None
+
+
+def remember_student(resp: Response, request: Request, student: Member | None) -> Response:
+    if student and request.cookies.get(STUDENT_COOKIE) != str(student.id):
+        resp.set_cookie(STUDENT_COOKIE, str(student.id), max_age=STUDENT_COOKIE_AGE,
+                        httponly=True, samesite="lax", path="/homework",
+                        secure=request.url.scheme == "https")
+    return resp
 
 
 def panel_context(db: sqlite3.Connection, settings: Settings, student_id: int | None) -> dict:
@@ -53,10 +74,11 @@ def page(
     db: sqlite3.Connection = Depends(get_db),
     settings: Settings = Depends(get_settings),
 ) -> HTMLResponse:
-    return templates.TemplateResponse(request, "homework.html", {
-        **page_context(request, db, settings, "homework"),
-        **panel_context(db, settings, student),
+    ctx = panel_context(db, settings, chosen_student(request, student))
+    resp = templates.TemplateResponse(request, "homework.html", {
+        **page_context(request, db, settings, "homework"), **ctx,
     })
+    return remember_student(resp, request, ctx["student"])
 
 
 @router.get("/panel", response_class=HTMLResponse)
@@ -80,12 +102,13 @@ def month_page(
     """A student's assignments on a month grid by due date, colored by status."""
     today = local_today(settings.tz)
     tabs = hw.student_tabs(db, today, overdue_days=settings.homework_overdue_days)
+    student = chosen_student(request, student)
     current = next((t for t in tabs if t.member.id == student), tabs[0] if tabs else None)
     first_of_month = month_start(start or today)
     first, last = month_range(first_of_month)
     by_day = hw.load_month(db, current.member.id, first, last, settings.tz) if current else {}
     days = [first + timedelta(days=i) for i in range((last - first).days + 1)]
-    return templates.TemplateResponse(request, "homework_month.html", {
+    resp = templates.TemplateResponse(request, "homework_month.html", {
         **page_context(request, db, settings, "homework"),
         **month_nav(first_of_month, today),
         "tabs": tabs, "student": current.member if current else None,
@@ -93,6 +116,7 @@ def month_page(
         "state": hw.month_state, "labels": hw.STATUS_LABELS,
         "review_count": hw.review_count(db),
     })
+    return remember_student(resp, request, current.member if current else None)
 
 
 @router.get("/day", response_class=HTMLResponse)
