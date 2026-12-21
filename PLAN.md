@@ -19,8 +19,8 @@
 | 15 | Deploy: image built by GitHub Actions to GHCR, Arcane stack on homeserver, Cloudflare Tunnel | Done |
 | 16 | Protect remote access: Cloudflare Access in front of the tunnel, and the app checks Access's token | Done |
 | 17 | Homework remembers the last student tab | Done |
-| 18 | Homework month view: check off and change statuses from the day sheet | Next |
-| 19 | First Canvas sync doesn't flood Overdue with old items | |
+| 18 | Homework month view: check off and change statuses from the day sheet | Done |
+| 19 | First Canvas sync doesn't flood Overdue with old items | Next |
 | 20 | Recurring Google events: "This and following events" | |
 | 21 | Google edits: detect conflicting changes (etag) instead of last-write-wins | |
 | 22 | Edit chores and to-dos; reorder chores | |
@@ -141,6 +141,12 @@ Order of 14 and 17–27 set 2026-12-15; 16 added first on 2026-12-17 when the tu
 **18. Homework month view check-offs**
 - The day sheet in the homework month view offers the same check-off and status actions as
   List (Submitted, Blocked, Locked, Expired; parent approve / send back).
+- Done: tapping a row checks it off like List; a past-due item, one a parent already
+  completed, or any item on an unlocked parent screen opens the status sheet (a parent
+  approves with Completed and sends back with Still to do). The day sheet and the month
+  grid redraw together, so the colors and the Review count stay current.
+- Found while checking: at phone width the month grid (homework and calendar) is wider
+  than the screen and clipped on the right. Not a regression; needs its own fix.
 
 **19. First Canvas sync**
 - The feed has no submission status, so a new feed's past items (up to

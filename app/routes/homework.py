@@ -91,6 +91,44 @@ def panel(
     return render_panel(request, db, settings, student)
 
 
+def month_context(db: sqlite3.Connection, settings: Settings, student_id: int | None,
+                  start: date | None) -> dict:
+    """The student tabs plus the chosen student's month grid (the first student by default)."""
+    today = local_today(settings.tz)
+    tabs = hw.student_tabs(db, today, overdue_days=settings.homework_overdue_days)
+    current = next((t for t in tabs if t.member.id == student_id), tabs[0] if tabs else None)
+    first_of_month = month_start(start or today)
+    first, last = month_range(first_of_month)
+    by_day = hw.load_month(db, current.member.id, first, last, settings.tz) if current else {}
+    days = [first + timedelta(days=i) for i in range((last - first).days + 1)]
+    return {
+        **month_nav(first_of_month, today),
+        "today": today, "tabs": tabs, "student": current.member if current else None,
+        "days": days, "weeks": len(days) // 7, "by_day": by_day,
+        "state": hw.month_state, "labels": hw.STATUS_LABELS,
+        "review_count": hw.review_count(db),
+    }
+
+
+def day_context(request: Request, db: sqlite3.Connection, settings: Settings, student: int,
+                day: date, start: date) -> dict:
+    return {
+        "day": day, "start": start, "today": local_today(settings.tz),
+        "items": hw.load_month(db, student, day, day, settings.tz).get(day, []),
+        "state": hw.month_state, "parent": _is_parent(request, db),
+    }
+
+
+def month_response(request: Request, db: sqlite3.Connection, settings: Settings,
+                   item: hw.HomeworkItem, start: date | None) -> HTMLResponse:
+    """After a change from the month view's day sheet: that day's sheet and the grid."""
+    start = month_start(start or item.due_date)
+    return templates.TemplateResponse(request, "partials/homework_day_and_month.html", {
+        **month_context(db, settings, item.member_id, start),
+        **day_context(request, db, settings, item.member_id, item.due_date, start),
+    })
+
+
 @router.get("/month", response_class=HTMLResponse)
 def month_page(
     request: Request,
@@ -100,23 +138,11 @@ def month_page(
     settings: Settings = Depends(get_settings),
 ) -> HTMLResponse:
     """A student's assignments on a month grid by due date, colored by status."""
-    today = local_today(settings.tz)
-    tabs = hw.student_tabs(db, today, overdue_days=settings.homework_overdue_days)
-    student = chosen_student(request, student)
-    current = next((t for t in tabs if t.member.id == student), tabs[0] if tabs else None)
-    first_of_month = month_start(start or today)
-    first, last = month_range(first_of_month)
-    by_day = hw.load_month(db, current.member.id, first, last, settings.tz) if current else {}
-    days = [first + timedelta(days=i) for i in range((last - first).days + 1)]
+    ctx = month_context(db, settings, chosen_student(request, student), start)
     resp = templates.TemplateResponse(request, "homework_month.html", {
-        **page_context(request, db, settings, "homework"),
-        **month_nav(first_of_month, today),
-        "tabs": tabs, "student": current.member if current else None,
-        "days": days, "weeks": len(days) // 7, "by_day": by_day,
-        "state": hw.month_state, "labels": hw.STATUS_LABELS,
-        "review_count": hw.review_count(db),
+        **page_context(request, db, settings, "homework"), **ctx,
     })
-    return remember_student(resp, request, current.member if current else None)
+    return remember_student(resp, request, ctx["student"])
 
 
 @router.get("/day", response_class=HTMLResponse)
@@ -124,15 +150,13 @@ def day_detail(
     request: Request,
     student: int,
     date_: date = Query(alias="date"),
+    start: date | None = None,
     db: sqlite3.Connection = Depends(get_db),
     settings: Settings = Depends(get_settings),
 ) -> HTMLResponse:
     """One day's assignments for the month view's day sheet."""
-    today = local_today(settings.tz)
-    items = hw.load_month(db, student, date_, date_, settings.tz).get(date_, [])
-    return templates.TemplateResponse(request, "partials/homework_day.html", {
-        "day": date_, "items": items, "today": today, "state": hw.month_state,
-    })
+    return templates.TemplateResponse(request, "partials/homework_day.html", day_context(
+        request, db, settings, student, date_, month_start(start or date_)))
 
 
 @router.get("/completed", response_class=HTMLResponse)
@@ -160,6 +184,7 @@ def toggle(
     item_id: int,
     request: Request,
     view: str = "",
+    start: date | None = None,
     db: sqlite3.Connection = Depends(get_db),
     settings: Settings = Depends(get_settings),
 ) -> HTMLResponse:
@@ -173,7 +198,7 @@ def toggle(
     elif item.status in (None, hw.SUBMITTED):
         new = None if item.status else hw.SUBMITTED
     else:
-        return render_panel(request, db, settings, item.member_id)
+        return changed(request, db, settings, item, view, start)
     hw.set_status(db, item, new, today=local_today(settings.tz, now), now=now,
                   parent=_is_parent(request, db))
     if view == "completed":
@@ -183,6 +208,19 @@ def toggle(
             "parent": parent_state(request, db),
             **panel_context(db, settings, item.member_id),
         })
+    return changed(request, db, settings, item, view, start)
+
+
+def back_query(view: str, start: date | None) -> str:
+    """Where a status sheet opened from the month view sends its result."""
+    return f"view=month&start={start.isoformat()}" if view == "month" and start else ""
+
+
+def changed(request: Request, db: sqlite3.Connection, settings: Settings,
+            item: hw.HomeworkItem, view: str, start: date | None) -> HTMLResponse:
+    """Redraw whichever view the change came from: the month view's day sheet, or List."""
+    if view == "month":
+        return month_response(request, db, settings, item, start)
     return render_panel(request, db, settings, item.member_id)
 
 
@@ -193,7 +231,7 @@ def _is_parent(request: Request, db: sqlite3.Connection) -> bool:
 
 def status_sheet(request: Request, db: sqlite3.Connection, settings: Settings,
                  item: hw.HomeworkItem, error: str | None = None,
-                 picked: tuple[str, bool] | None = None) -> HTMLResponse:
+                 picked: tuple[str, bool] | None = None, back: str = "") -> HTMLResponse:
     """The sheet's form; after an error it keeps the choice that was just submitted."""
     today = local_today(settings.tz)
     parent = _is_parent(request, db)
@@ -208,6 +246,7 @@ def status_sheet(request: Request, db: sqlite3.Connection, settings: Settings,
         "emailed": picked[1] if picked else item.emailed_teacher,
         "tz": settings.tz,
         "parent": parent,
+        "back": back,
     })
 
 
@@ -215,10 +254,13 @@ def status_sheet(request: Request, db: sqlite3.Connection, settings: Settings,
 def status_form(
     item_id: int,
     request: Request,
+    view: str = "",
+    start: date | None = None,
     db: sqlite3.Connection = Depends(get_db),
     settings: Settings = Depends(get_settings),
 ) -> HTMLResponse:
-    return status_sheet(request, db, settings, _item_or_404(db, item_id, settings))
+    return status_sheet(request, db, settings, _item_or_404(db, item_id, settings),
+                        back=back_query(view, start))
 
 
 @router.post("/{item_id}/status", response_class=HTMLResponse)
@@ -227,6 +269,8 @@ def save_status(
     request: Request,
     status: Annotated[str, Form()] = "",
     emailed: Annotated[str, Form()] = "",
+    view: str = "",
+    start: date | None = None,
     db: sqlite3.Connection = Depends(get_db),
     settings: Settings = Depends(get_settings),
 ) -> HTMLResponse:
@@ -236,8 +280,9 @@ def save_status(
         hw.set_status(db, item, status or None, today=local_today(settings.tz, now), now=now,
                       parent=_is_parent(request, db), emailed_teacher=bool(emailed))
     except hw.StatusError as e:
-        return status_sheet(request, db, settings, item, str(e), (status, bool(emailed)))
-    return render_panel(request, db, settings, item.member_id)
+        return status_sheet(request, db, settings, item, str(e), (status, bool(emailed)),
+                            back=back_query(view, start))
+    return changed(request, db, settings, item, view, start)
 
 
 REVIEW_ACTIONS = {"approve": hw.COMPLETED, "send_back": None, "expire": hw.EXPIRED}

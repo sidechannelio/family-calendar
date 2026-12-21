@@ -394,3 +394,78 @@ def test_canvas_items_link_to_the_assignment(setup, tmp_path):
     # Hand-added items have no link.
     add(kiosk, student, "Poster", "2026-12-14")
     assert kiosk.get(f"/homework?student={student}").text.count('class="hw-link"') == 1
+
+
+# ---------- homework month view: the day sheet ----------
+
+def day_rows(html):
+    """{title: 'toggle' | 'status'} for each row of the day sheet."""
+    return {t: a for a, t in re.findall(
+        r'/homework/\d+/(toggle|status)\?view=month[^>]*>.*?class="hw-title">([^<]+)<',
+        html, re.S)}
+
+
+def chip(html, title):
+    return re.search(r'class="mhw hw-st-(\w+)">' + re.escape(title) + "<", html).group(1)
+
+
+@time_machine.travel(NOW, tick=False)
+def test_day_sheet_checks_off_and_redraws_the_month(setup):
+    _, kiosk, student = setup
+    soon = add(kiosk, student, "Poster", "2026-12-18")
+    add(kiosk, student, "Old essay", "2026-12-10")
+    day = f"/homework/day?student={student}&date=2026-12-18&start=2026-12-01"
+    assert day_rows(kiosk.get(day).text) == {"Poster": "toggle"}
+    late = kiosk.get(f"/homework/day?student={student}&date=2026-12-10&start=2026-12-01")
+    assert day_rows(late.text) == {"Old essay": "status"}  # past due: pick a status
+
+    r = kiosk.post(f"/homework/{soon}/toggle?view=month&start=2026-12-01")
+    assert 'id="hw-day-body"' in r.text and 'id="homework"' in r.text
+    assert "student-tab" in r.text and 'class="hw-columns"' not in r.text  # month, not List
+    assert chip(r.text, "Poster") == "submitted"
+    assert "Waiting for review" in r.text.split('id="homework"')[0]  # the day sheet too
+    # Submitted can still be un-checked by the student.
+    assert day_rows(r.text) == {"Poster": "toggle"}
+    r = kiosk.post(f"/homework/{soon}/toggle?view=month&start=2026-12-01")
+    assert chip(r.text, "Poster") == "todo"
+
+
+@time_machine.travel(NOW, tick=False)
+def test_day_sheet_status_sheet_returns_to_the_month(setup):
+    _, kiosk, student = setup
+    late = add(kiosk, student, "Old essay", "2026-12-10")
+    sheet = kiosk.get(f"/homework/{late}/status?view=month&start=2026-12-01")
+    action = f'action="/homework/{late}/status?view=month&amp;start=2026-12-01"'
+    assert action in sheet.text
+    assert 'action="/homework/' in kiosk.get(f"/homework/{late}/status").text  # List: as before
+    assert "view=month" not in kiosk.get(f"/homework/{late}/status").text
+
+    r = kiosk.post(f"/homework/{late}/status?view=month&start=2026-12-01",
+                   data={"status": "blocked", "emailed": "1"})
+    assert "December 2026" in r.text and chip(r.text, "Old essay") == "blocked"
+    assert "teacher emailed" in r.text
+    # A student can't complete it; the sheet comes back with the error and the month query.
+    r = kiosk.post(f"/homework/{late}/status?view=month&start=2026-12-01",
+                   data={"status": "completed"})
+    assert "Only a parent" in r.text and action in r.text
+
+
+@time_machine.travel(NOW, tick=False)
+def test_parent_approves_and_sends_back_from_the_day_sheet(setup):
+    parent, kiosk, student = setup
+    item = add(kiosk, student, "Poster", "2026-12-18")
+    kiosk.post(f"/homework/{item}/toggle")  # submitted
+    day = f"/homework/day?student={student}&date=2026-12-18&start=2026-12-01"
+    assert day_rows(kiosk.get(day).text) == {"Poster": "toggle"}
+    assert day_rows(parent.get(day).text) == {"Poster": "status"}  # parent: always the sheet
+    assert "completed" in parent.get(f"/homework/{item}/status?view=month&start=2026-12-01").text
+
+    r = parent.post(f"/homework/{item}/status?view=month&start=2026-12-01",
+                    data={"status": "completed"})
+    assert chip(r.text, "Poster") == "completed"
+    # The student now gets the sheet, which says only a parent can change it.
+    assert day_rows(kiosk.get(day).text) == {"Poster": "status"}
+    assert "Only a parent can change it" in kiosk.get(f"/homework/{item}/status").text
+    r = parent.post(f"/homework/{item}/status?view=month&start=2026-12-01",
+                    data={"status": ""})  # send back
+    assert chip(r.text, "Poster") == "todo"

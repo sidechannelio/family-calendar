@@ -7,7 +7,7 @@
   'completed': 'Checked by a parent.',
 } %}
 <div id="status-body" data-body>
-  <form id="status-form" class="status-form" method="post" action="/homework/{{ item.id }}/status" data-swap="status">
+  <form id="status-form" class="status-form" method="post" action="/homework/{{ item.id }}/status{% if back %}?{{ back }}{% endif %}" data-swap="status">
     <h2>{{ item.title }}</h2>
     <p class="hint">Due {{ item.due_date.strftime('%a %b') }} {{ item.due_date.day }}{% if item.course %} · {{ item.course }}{% endif %}</p>
     {% if error %}<p class="error status-error" role="alert">{{ error }}</p>{% endif %}
