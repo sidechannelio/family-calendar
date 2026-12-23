@@ -20,8 +20,8 @@
 | 16 | Protect remote access: Cloudflare Access in front of the tunnel, and the app checks Access's token | Done |
 | 17 | Homework remembers the last student tab | Done |
 | 18 | Homework month view: check off and change statuses from the day sheet | Done |
-| 19 | Edit chores and to-dos; reorder chores | Next (batch 19–22) |
-| 20 | Meals: saved recipes to reuse | |
+| 19 | Edit chores and to-dos; reorder chores | Done |
+| 20 | Meals: saved recipes to reuse | Next (batch 19–22) |
 | 21 | RSS feeds parsed with `defusedxml` | |
 | 22 | On-screen keyboard: long-press accents and emoji | |
 | 23 | First Canvas sync doesn't flood Overdue with old items | |
@@ -153,6 +153,13 @@ Order of 14 and 17–27 set 2026-12-15; 16 added first on 2026-12-17 when the tu
 - Chores: change name, assignee and schedule without losing check marks; parent mode, like
   adding. Drag or up/down to reorder.
 - To-dos: edit text, assignee and due date.
+- Done: Manage chores has Edit (the add form, filled in; saves in place) and up/down
+  buttons. Check marks are kept; a day taken off the schedule just isn't shown, and
+  switching to or from "Once a week" clears them (weekly checks are kept per week). To-dos
+  get a pencil that opens an edit sheet; anyone can edit, like adding.
+- Found while checking: in a 1024px-wide window the Household pages' top bar (both sets of
+  tabs plus the lock and gear) is wider than the screen, so the page scrolls sideways. Not
+  a regression; goes with the phone-width month grid fix noted under 18.
 
 **20. Saved recipes**
 - Keep meals as recipes (name, ingredients) to pick when planning a week; ingredients still

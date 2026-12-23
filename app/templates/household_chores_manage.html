@@ -11,9 +11,14 @@
     {% if chores %}
     <ul class="member-list">
       {% for c in chores %}
-      <li class="member-row">
+      <li class="member-row{% if editing and editing.id == c.id %} editing{% endif %}">
+        <div class="move">
+          <form method="post" action="/household/chores/{{ c.id }}/move"><input type="hidden" name="step" value="-1"><button class="btn btn-small" aria-label="Move {{ c.title }} up"{% if loop.first %} disabled{% endif %}>&#9650;</button></form>
+          <form method="post" action="/household/chores/{{ c.id }}/move"><input type="hidden" name="step" value="1"><button class="btn btn-small" aria-label="Move {{ c.title }} down"{% if loop.last %} disabled{% endif %}>&#9660;</button></form>
+        </div>
         <span class="swatch" style="--c: {{ c.member.color if c.member else '#6B7280' }}"></span>
         <span class="chore-manage-name"><b>{{ c.title }}</b> <span class="hint">{{ c.member.name if c.member else 'Anyone' }} · {{ c.label }}</span></span>
+        <a class="btn btn-small" href="/household/chores/manage?edit={{ c.id }}#chore-form" aria-label="Edit {{ c.title }}">Edit</a>
         <form method="post" action="/household/chores/{{ c.id }}/delete" onsubmit="return confirm('Delete “{{ c.title }}” and its check marks?')">
           <button class="btn btn-small">Delete</button>
         </form>
@@ -25,27 +30,37 @@
     {% endif %}
   </section>
 
-  <section class="card">
-    <h2>Add a chore</h2>
+  {% set c = editing %}
+  <section class="card" id="chore-form">
+    <h2>{% if c %}Edit “{{ c.title }}”{% else %}Add a chore{% endif %}</h2>
     {% if error %}<p class="notice error">{{ error }}</p>{% endif %}
-    <form method="post" action="/household/chores" class="chore-form">
-      <label class="opt">Chore <input name="title" required maxlength="100" autocomplete="off" placeholder="Empty the dishwasher"></label>
+    <form method="post" action="/household/chores{% if c %}/{{ c.id }}{% endif %}" class="chore-form">
+      <label class="opt">Chore <input name="title" required maxlength="100" autocomplete="off" placeholder="Empty the dishwasher" value="{{ c.title if c else '' }}"></label>
       <label class="opt">Who
         <select name="member">
           <option value="">Anyone</option>
-          {% for m in members %}<option value="{{ m.id }}">{{ m.name }}</option>{% endfor %}
+          {% for m in members %}<option value="{{ m.id }}"{% if c and c.member and c.member.id == m.id %} selected{% endif %}>{{ m.name }}</option>{% endfor %}
         </select>
       </label>
+      {% set sched = c.schedule if c else 'daily' %}
       <fieldset class="chore-schedule">
         <legend>How often</legend>
-        <label><input type="radio" name="schedule" value="daily" checked> Every day</label>
-        <label><input type="radio" name="schedule" value="days"> On these days:</label>
+        <label><input type="radio" name="schedule" value="daily"{% if sched == 'daily' %} checked{% endif %}> Every day</label>
+        <label><input type="radio" name="schedule" value="days"{% if sched == 'days' %} checked{% endif %}> On these days:</label>
         <span class="day-picks">
-          {% for name in day_names %}<label class="day-pick"><input type="checkbox" name="days" value="{{ loop.index0 }}" onchange="this.form.schedule.value = 'days'"><span>{{ name }}</span></label>{% endfor %}
+          {% for name in day_names %}<label class="day-pick"><input type="checkbox" name="days" value="{{ loop.index0 }}"{% if c and loop.index0 in c.days %} checked{% endif %} onchange="this.form.schedule.value = 'days'"><span>{{ name }}</span></label>{% endfor %}
         </span>
-        <label><input type="radio" name="schedule" value="weekly"> Once a week (any day)</label>
+        <label><input type="radio" name="schedule" value="weekly"{% if sched == 'weekly' %} checked{% endif %}> Once a week (any day)</label>
       </fieldset>
+      {% if c %}
+      <p class="hint">Check marks are kept. Switching to or from “Once a week” clears them.</p>
+      <div class="sheet-actions">
+        <a class="btn" href="/household/chores/manage">Cancel</a>
+        <button class="btn active">Save</button>
+      </div>
+      {% else %}
       <button class="btn active">Add chore</button>
+      {% endif %}
     </form>
   </section>
 </main>

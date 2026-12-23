@@ -108,6 +108,61 @@ def test_checking_chores(db):
                       (daily,)).fetchone()[0] == 0
 
 
+def test_editing_a_chore_keeps_its_check_marks(db):
+    dishes = hh.add_chore(db, "Dishes", None, hh.DAILY, set())
+    trash = hh.add_chore(db, "Trash", None, hh.DAYS, {1})
+    tick = dict(today=TODAY, now=NOW)
+    hh.toggle_chore(db, dishes, date(2026, 12, 14), **tick)  # Mon
+    hh.toggle_chore(db, dishes, date(2026, 12, 15), **tick)  # Tue
+
+    hh.update_chore(db, dishes, "Load the dishwasher", mid(db, "Bravo"), hh.DAYS, {1, 3})
+    row = hh.chore_week(db, SUNDAY)[0]
+    assert row.chore.title == "Load the dishwasher" and row.chore.member.name == "Bravo"
+    assert row.chore.label == "Mon, Wed"
+    assert row.cells[1] is True and row.cells[2] is None  # Tue off the schedule: hidden
+    hh.update_chore(db, dishes, "Load the dishwasher", None, hh.DAILY, set())
+    assert hh.chore_week(db, SUNDAY)[0].cells[2] is True  # ...and back when it's picked again
+
+    # Weekly checks are per week, so switching to or from weekly starts fresh.
+    hh.update_chore(db, dishes, "Load the dishwasher", None, hh.WEEKLY, set())
+    assert not hh.chore_week(db, SUNDAY)[0].week_done
+    assert db.execute("SELECT COUNT(*) FROM chore_checks").fetchone()[0] == 0
+
+    with pytest.raises(hh.ChoreError, match="at least one day"):
+        hh.update_chore(db, trash, "Trash", None, hh.DAYS, set())
+    with pytest.raises(hh.ChoreError, match="No such chore"):
+        hh.update_chore(db, 999, "Ghost", None, hh.DAILY, set())
+
+
+def test_reordering_chores(db):
+    a, b, c = (hh.add_chore(db, t, None, hh.DAILY, set()) for t in "ABC")
+
+    def order():
+        return "".join(ch.title for ch in hh.load_chores(db))
+
+    hh.move_chore(db, c, -1)
+    assert order() == "ACB"
+    hh.move_chore(db, a, -1)  # already first: stays
+    assert order() == "ACB"
+    hh.move_chore(db, a, 1)
+    assert order() == "CAB"
+    hh.move_chore(db, 999, 1)  # gone: nothing happens
+    assert order() == "CAB" and [r.chore.title for r in hh.chore_week(db, SUNDAY)] == list("CAB")
+
+
+def test_editing_a_todo(db):
+    t = hh.add_todo(db, "Call school", None, None)
+    hh.toggle_todo(db, t, NOW)
+    hh.update_todo(db, t, "Call the school office", mid(db, "Alpha"), TODAY)
+    todo = hh.get_todo(db, t)
+    assert (todo.title, todo.member.name, todo.due_date, todo.done) == (
+        "Call the school office", "Alpha", TODAY, True)  # still done
+    hh.update_todo(db, t, "Call the school office", None, None)
+    todo = hh.get_todo(db, t)
+    assert todo.member is None and todo.due_date is None
+    assert hh.get_todo(db, 999) is None
+
+
 # ---------- meals ----------
 
 def test_meals_and_ingredients_to_shopping(db):
@@ -187,6 +242,59 @@ def test_chores_need_a_parent_to_manage(hclient):
     assert r.text.lstrip().startswith('<div id="chores"') and 'aria-pressed="true"' in r.text
     future = url.replace("2026-12-16", "2026-12-18")
     assert hclient.post(future).status_code == 422
+
+
+def test_edit_and_reorder_chores_from_manage(hclient):
+    db = connect(hclient.app.state.settings.db_path)
+    parent.set_pin(db, "1234")
+    first = hh.add_chore(db, "Dishes", None, hh.DAILY, set())
+    second = hh.add_chore(db, "Trash", None, hh.DAYS, {1})
+    db.close()
+    # Parent-only, like adding.
+    for url in (f"/household/chores/{first}", f"/household/chores/{first}/move"):
+        r = hclient.post(url, data={"title": "x", "schedule": "daily", "step": "1"},
+                         follow_redirects=False)
+        assert r.headers["location"].startswith("/parent/unlock")
+
+    hclient.post("/parent/unlock", data={"pin": "1234"})
+    r = hclient.get(f"/household/chores/manage?edit={first}")
+    assert "Edit “Dishes”" in r.text and f'action="/household/chores/{first}"' in r.text
+    assert 'value="Dishes"' in r.text and 'value="daily" checked' in r.text
+
+    r = hclient.post(f"/household/chores/{first}",
+                     data={"title": " Load  dishwasher ", "schedule": "days", "days": ["2", "4"],
+                           "member": "2"})
+    assert "Load dishwasher" in r.text and "Tue, Thu" in r.text and "Add a chore" in r.text
+    # A bad edit stays on that chore's form with the message.
+    r = hclient.post(f"/household/chores/{first}", data={"title": "Load", "schedule": "days"},
+                     follow_redirects=False)
+    assert r.headers["location"] == (f"/household/chores/manage?edit={first}"
+                                     "&error=Pick%20at%20least%20one%20day")
+    assert hclient.post(f"/household/chores/{first}",
+                        data={"title": "x", "schedule": "daily", "member": "99"}
+                        ).status_code == 422
+
+    r = hclient.post(f"/household/chores/{second}/move", data={"step": "-1"})
+    assert r.text.index("Trash") < r.text.index("Load dishwasher")
+    chart = hclient.get("/household/chores").text
+    assert chart.index("Trash") < chart.index("Load dishwasher")
+
+
+def test_edit_a_todo_from_its_sheet(hclient):
+    hclient.post("/household/todos", data={"title": "Call school", "due_date": "2026-12-18"})
+    tid = re.search(r'/household/todos/(\d+)/edit', hclient.get("/household/lists").text).group(1)
+    sheet = hclient.get(f"/household/todos/{tid}/edit").text
+    assert sheet.lstrip().startswith('<div id="edit-todo-body"')
+    assert 'value="Call school"' in sheet and 'value="2026-12-18"' in sheet
+    assert f'action="/household/todos/{tid}"' in sheet
+
+    r = hclient.post(f"/household/todos/{tid}", data={"title": "Call the office", "member": "1",
+                                                      "due_date": ""})
+    assert r.text.lstrip().startswith('<div id="todos"')
+    assert "Call the office" in r.text and "Alpha" in r.text and "Fri Dec 18" not in r.text
+    assert hclient.post(f"/household/todos/{tid}", data={"title": " "}).status_code == 422
+    assert hclient.post("/household/todos/999", data={"title": "x"}).status_code == 404
+    assert hclient.get("/household/todos/999/edit").status_code == 404
 
 
 def test_meal_sheet_and_shop_week(hclient):

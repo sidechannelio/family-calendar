@@ -106,6 +106,23 @@ def add_todo(conn: sqlite3.Connection, title: str, member_id: int | None,
         ).lastrowid
 
 
+def get_todo(conn: sqlite3.Connection, todo_id: int) -> Todo | None:
+    r = conn.execute("SELECT * FROM todos WHERE id = ?", (todo_id,)).fetchone()
+    if r is None:
+        return None
+    return Todo(r["id"], r["title"], _members(conn).get(r["member_id"]),
+                date.fromisoformat(r["due_date"]) if r["due_date"] else None,
+                r["done_at"] is not None)
+
+
+def update_todo(conn: sqlite3.Connection, todo_id: int, title: str, member_id: int | None,
+                due: date | None) -> None:
+    """Change the text, person and date; done or not stays as it was."""
+    with conn:
+        conn.execute("UPDATE todos SET title = ?, member_id = ?, due_date = ? WHERE id = ?",
+                     (title, member_id, due.isoformat() if due else None, todo_id))
+
+
 def toggle_todo(conn: sqlite3.Connection, todo_id: int, now: datetime) -> None:
     with conn:
         conn.execute("UPDATE todos SET done_at = CASE WHEN done_at IS NULL THEN ? ELSE NULL END"
@@ -218,8 +235,8 @@ def toggle_chore(conn: sqlite3.Connection, chore_id: int, day: date, *, today: d
                          (chore_id, day.isoformat(), to_utc_str(now)))
 
 
-def add_chore(conn: sqlite3.Connection, title: str, member_id: int | None, schedule: str,
-              days: set[int]) -> int:
+def _schedule(schedule: str, days: set[int]) -> tuple[str, str]:
+    """Check a schedule; returns (schedule, days as stored). All seven days is daily."""
     if schedule not in (DAILY, DAYS, WEEKLY):
         raise ChoreError("Pick how often")
     if schedule == DAYS:
@@ -229,13 +246,49 @@ def add_chore(conn: sqlite3.Connection, title: str, member_id: int | None, sched
             schedule, days = DAILY, set()
     else:
         days = set()
+    return schedule, "".join(str(d) for d in sorted(days))
+
+
+def add_chore(conn: sqlite3.Connection, title: str, member_id: int | None, schedule: str,
+              days: set[int]) -> int:
+    schedule, stored = _schedule(schedule, days)
     with conn:
         order = conn.execute("SELECT COALESCE(MAX(sort_order), -1) + 1 FROM chores").fetchone()[0]
         return conn.execute(
             "INSERT INTO chores (title, member_id, schedule, days, sort_order)"
             " VALUES (?, ?, ?, ?, ?)",
-            (title, member_id, schedule, "".join(str(d) for d in sorted(days)), order),
+            (title, member_id, schedule, stored, order),
         ).lastrowid
+
+
+def update_chore(conn: sqlite3.Connection, chore_id: int, title: str, member_id: int | None,
+                 schedule: str, days: set[int]) -> None:
+    """Change a chore in place. Its check marks stay: a day dropped from the schedule just
+    isn't shown, and comes back checked if the day is picked again. Switching to or from
+    once a week clears them, since weekly checks are kept per week, not per day."""
+    schedule, stored = _schedule(schedule, days)
+    row = conn.execute("SELECT schedule FROM chores WHERE id = ?", (chore_id,)).fetchone()
+    if row is None:
+        raise ChoreError("No such chore")
+    with conn:
+        conn.execute(
+            "UPDATE chores SET title = ?, member_id = ?, schedule = ?, days = ? WHERE id = ?",
+            (title, member_id, schedule, stored, chore_id))
+        if (row["schedule"] == WEEKLY) != (schedule == WEEKLY):
+            conn.execute("DELETE FROM chore_checks WHERE chore_id = ?", (chore_id,))
+
+
+def move_chore(conn: sqlite3.Connection, chore_id: int, step: int) -> None:
+    """Move a chore up (-1) or down (+1) in the chart, renumbering them all."""
+    ids = [c.id for c in load_chores(conn)]
+    if chore_id not in ids:
+        return
+    i = ids.index(chore_id)
+    j = max(0, min(len(ids) - 1, i + step))
+    ids.insert(j, ids.pop(i))
+    with conn:
+        for order, cid in enumerate(ids):
+            conn.execute("UPDATE chores SET sort_order = ? WHERE id = ?", (order, cid))
 
 
 def delete_chore(conn: sqlite3.Connection, chore_id: int) -> None:

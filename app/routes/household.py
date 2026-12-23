@@ -106,6 +106,18 @@ def toggle_shopping(
     return _fragment(request, db, settings, "shopping")
 
 
+def _todo_fields(db: sqlite3.Connection, title: str, member: str, due_date: str
+                 ) -> tuple[str, int | None, date | None]:
+    title = hh.clean(title)
+    if not title:
+        raise HTTPException(422, "title is required")
+    try:
+        due = date.fromisoformat(due_date) if due_date else None
+    except ValueError:
+        raise HTTPException(422, "bad date") from None
+    return title, _member_or_none(db, member), due
+
+
 @router.post("/todos", response_class=HTMLResponse)
 def add_todo(
     request: Request,
@@ -115,14 +127,38 @@ def add_todo(
     db: sqlite3.Connection = Depends(get_db),
     settings: Settings = Depends(get_settings),
 ) -> HTMLResponse:
-    title = hh.clean(title)
-    if not title:
-        raise HTTPException(422, "title is required")
-    try:
-        due = date.fromisoformat(due_date) if due_date else None
-    except ValueError:
-        raise HTTPException(422, "bad date") from None
-    hh.add_todo(db, title, _member_or_none(db, member), due)
+    hh.add_todo(db, *_todo_fields(db, title, member, due_date))
+    return _fragment(request, db, settings, "todos")
+
+
+@router.get("/todos/{todo_id}/edit", response_class=HTMLResponse)
+def edit_todo(
+    todo_id: int,
+    request: Request,
+    db: sqlite3.Connection = Depends(get_db),
+) -> HTMLResponse:
+    """The edit sheet's body (#edit-todo-body)."""
+    todo = hh.get_todo(db, todo_id)
+    if todo is None:
+        raise HTTPException(404)
+    return templates.TemplateResponse(request, "partials/todo_edit.html", {
+        "todo": todo, "members": load_members(db),
+    })
+
+
+@router.post("/todos/{todo_id}", response_class=HTMLResponse)
+def update_todo(
+    todo_id: int,
+    request: Request,
+    title: Annotated[str, Form(max_length=200)],
+    member: Annotated[str, Form()] = "",
+    due_date: Annotated[str, Form()] = "",
+    db: sqlite3.Connection = Depends(get_db),
+    settings: Settings = Depends(get_settings),
+) -> HTMLResponse:
+    if hh.get_todo(db, todo_id) is None:
+        raise HTTPException(404)
+    hh.update_todo(db, todo_id, *_todo_fields(db, title, member, due_date))
     return _fragment(request, db, settings, "todos")
 
 
@@ -200,15 +236,38 @@ def check_chore(
             dependencies=[Depends(require_parent)])
 def manage_chores(
     request: Request,
+    edit: int | None = None,
     db: sqlite3.Connection = Depends(get_db),
     settings: Settings = Depends(get_settings),
 ) -> HTMLResponse:
+    """The chore list (edit, reorder, delete) and the form, which adds a chore or, with
+    ?edit=<id>, changes that one."""
+    chores = hh.load_chores(db)
     return templates.TemplateResponse(request, "household_chores_manage.html", {
         **page_context(request, db, settings, "household"),
-        "chores": hh.load_chores(db), "members": load_members(db),
+        "chores": chores, "members": load_members(db),
+        "editing": next((c for c in chores if c.id == edit), None),
         "day_names": hh.DAY_NAMES, "section": "chores",
         "error": request.query_params.get("error"),
     })
+
+
+def _manage(error: str = "", edit: int | None = None) -> RedirectResponse:
+    query = "&".join(q for q in (f"edit={edit}" if edit and error else "",
+                                 f"error={quote(error)}" if error else "") if q)
+    return RedirectResponse("/household/chores/manage" + (f"?{query}" if query else ""),
+                            status_code=303)
+
+
+async def _chore_form(request: Request, db: sqlite3.Connection
+                      ) -> tuple[str, int | None, str, set[int]]:
+    form = await request.form()
+    title = hh.clean(str(form.get("title", "")))[:100]
+    if not title:
+        raise hh.ChoreError("Give the chore a name")
+    days = {int(d) for d in form.getlist("days") if str(d) in "0123456" and len(str(d)) == 1}
+    return (title, _member_or_none(db, str(form.get("member", ""))),
+            str(form.get("schedule", "")), days)
 
 
 @router.post("/chores", dependencies=[Depends(require_parent)])
@@ -216,23 +275,40 @@ async def add_chore(
     request: Request,
     db: sqlite3.Connection = Depends(get_db),
 ) -> RedirectResponse:
-    form = await request.form()
-    title = hh.clean(str(form.get("title", "")))[:100]
-    days = {int(d) for d in form.getlist("days") if str(d) in "0123456" and len(str(d)) == 1}
     try:
-        if not title:
-            raise hh.ChoreError("Give the chore a name")
-        hh.add_chore(db, title, _member_or_none(db, str(form.get("member", ""))),
-                     str(form.get("schedule", "")), days)
+        hh.add_chore(db, *await _chore_form(request, db))
     except hh.ChoreError as e:
-        return RedirectResponse(f"/household/chores/manage?error={quote(str(e))}", status_code=303)
-    return RedirectResponse("/household/chores/manage", status_code=303)
+        return _manage(str(e))
+    return _manage()
+
+
+@router.post("/chores/{chore_id}", dependencies=[Depends(require_parent)])
+async def update_chore(
+    chore_id: int,
+    request: Request,
+    db: sqlite3.Connection = Depends(get_db),
+) -> RedirectResponse:
+    try:
+        hh.update_chore(db, chore_id, *await _chore_form(request, db))
+    except hh.ChoreError as e:
+        return _manage(str(e), chore_id)
+    return _manage()
+
+
+@router.post("/chores/{chore_id}/move", dependencies=[Depends(require_parent)])
+def move_chore(
+    chore_id: int,
+    step: Annotated[int, Form()],
+    db: sqlite3.Connection = Depends(get_db),
+) -> RedirectResponse:
+    hh.move_chore(db, chore_id, -1 if step < 0 else 1)
+    return _manage()
 
 
 @router.post("/chores/{chore_id}/delete", dependencies=[Depends(require_parent)])
 def delete_chore(chore_id: int, db: sqlite3.Connection = Depends(get_db)) -> RedirectResponse:
     hh.delete_chore(db, chore_id)
-    return RedirectResponse("/household/chores/manage", status_code=303)
+    return _manage()
 
 
 # ---------- meals ----------

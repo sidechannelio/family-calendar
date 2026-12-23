@@ -1,0 +1,20 @@
+{# Add a to-do, or with `todo` set, edit that one. Both swap the to-do list on save. #}
+<form method="post" action="/household/todos{% if todo %}/{{ todo.id }}{% endif %}" data-swap="todos">
+  <h2>{% if todo %}Edit to-do{% else %}Add a to-do{% endif %}</h2>
+  <label>What
+    <input name="title" required maxlength="200" autocomplete="off" placeholder="Call the plumber" value="{{ todo.title if todo else '' }}">
+  </label>
+  <label>Who <span class="optional">(optional)</span>
+    <select name="member">
+      <option value="">Anyone</option>
+      {% for m in members %}<option value="{{ m.id }}"{% if todo and todo.member and todo.member.id == m.id %} selected{% endif %}>{{ m.name }}</option>{% endfor %}
+    </select>
+  </label>
+  <label>By <span class="optional">(optional)</span>
+    <input name="due_date" type="date" value="{{ todo.due_date.isoformat() if todo and todo.due_date else '' }}">
+  </label>
+  <div class="sheet-actions">
+    <button type="button" class="btn" data-close>Cancel</button>
+    <button type="submit" class="btn active">{% if todo %}Save{% else %}Add{% endif %}</button>
+  </div>
+</form>

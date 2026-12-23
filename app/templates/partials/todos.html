@@ -16,6 +16,7 @@
       {% if t.member or due %}<span class="hw-meta">{{ t.member.name if t.member else '' }}{% if t.member and due %} · {% endif %}{{ due }}</span>{% endif %}
     </span>
   </button>
+  <button class="hw-delete hw-edit" data-open="edit-todo" data-load="/household/todos/{{ t.id }}/edit" aria-label="Edit {{ t.title }}">&#9998;</button>
   <button class="hw-delete" data-post="/household/todos/{{ t.id }}/delete" data-confirm="Remove “{{ t.title }}”?" aria-label="Remove {{ t.title }}">&times;</button>
 </li>
 {% endmacro %}

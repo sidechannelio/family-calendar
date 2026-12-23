@@ -22,24 +22,10 @@
 </main>
 
 <dialog id="add-todo" class="sheet">
-  <form method="post" action="/household/todos" data-swap="todos">
-    <h2>Add a to-do</h2>
-    <label>What
-      <input name="title" required maxlength="200" autocomplete="off" placeholder="Call the plumber">
-    </label>
-    <label>Who <span class="optional">(optional)</span>
-      <select name="member">
-        <option value="">Anyone</option>
-        {% for m in members %}<option value="{{ m.id }}">{{ m.name }}</option>{% endfor %}
-      </select>
-    </label>
-    <label>By <span class="optional">(optional)</span>
-      <input name="due_date" type="date">
-    </label>
-    <div class="sheet-actions">
-      <button type="button" class="btn" data-close>Cancel</button>
-      <button type="submit" class="btn active">Add</button>
-    </div>
-  </form>
+  {% with todo = none %}{% include "partials/todo_form.html" %}{% endwith %}
+</dialog>
+
+<dialog id="edit-todo" class="sheet">
+  <div id="edit-todo-body" data-body></div>
 </dialog>
 {% endblock %}
