@@ -19,7 +19,7 @@
         <span class="swatch" style="--c: {{ c.member.color if c.member else '#6B7280' }}"></span>
         <span class="chore-manage-name"><b>{{ c.title }}</b> <span class="hint">{{ c.member.name if c.member else 'Anyone' }} · {{ c.label }}</span></span>
         <a class="btn btn-small" href="/household/chores/manage?edit={{ c.id }}#chore-form" aria-label="Edit {{ c.title }}">Edit</a>
-        <form method="post" action="/household/chores/{{ c.id }}/delete" onsubmit="return confirm('Delete “{{ c.title }}” and its check marks?')">
+        <form method="post" action="/household/chores/{{ c.id }}/delete" data-confirm="Delete “{{ c.title }}” and its check marks?">
           <button class="btn btn-small">Delete</button>
         </form>
       </li>

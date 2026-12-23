@@ -1,4 +1,5 @@
 import re
+from pathlib import Path
 
 import pytest
 from fastapi.testclient import TestClient
@@ -80,3 +81,11 @@ def test_css_and_js_links_carry_a_version(client):
     page = client.get("/week").text
     assert re.search(r"/static/app\.css\?v=\d+", page)
     assert re.search(r"/static/app\.js\?v=\d+", page)
+
+
+def test_no_template_puts_a_confirmation_in_inline_script():
+    """A name with an apostrophe would break the script, and the form would go through
+    without asking. Forms use data-confirm (app.js) instead."""
+    templates = Path(__file__).parent.parent / "app" / "templates"
+    bad = [p.name for p in templates.rglob("*.html") if "confirm(" in p.read_text()]
+    assert bad == []

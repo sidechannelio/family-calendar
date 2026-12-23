@@ -107,6 +107,11 @@
 
   document.addEventListener("submit", function (e) {
     var form = e.target;
+    // The question is plain text in an attribute, never script, so any name is safe in it.
+    if (form.dataset.confirm && !window.confirm(form.dataset.confirm)) {
+      e.preventDefault();
+      return;
+    }
     if (!form.dataset.swap) return;
     e.preventDefault();
     var dlg = form.closest("dialog");

@@ -68,7 +68,7 @@
           <label class="check"><input type="checkbox" name="student" value="1"{% if p.is_student %} checked{% endif %}> Student</label>
           <button class="btn">Save</button>
         </form>
-        <form method="post" action="/settings/members/{{ p.id }}/delete" onsubmit="return confirm('Remove {{ p.name }}? Their calendars and events will show as Family.{% if p.is_student %} Their homework and homework feeds will be deleted.{% endif %}')">
+        <form method="post" action="/settings/members/{{ p.id }}/delete" data-confirm="Remove {{ p.name }}? Their calendars and events will show as Family.{% if p.is_student %} Their homework and homework feeds will be deleted.{% endif %}">
           <button class="btn">Remove</button>
         </form>
       </li>
@@ -101,7 +101,7 @@
     <p class="hint">4 to 8 digits. Forgot it? Reset it on the server (see the README).</p>
     {% if parent.pin_set %}
       {{ options_form('parent', ['parent']) }}
-      <form method="post" action="/settings/pin/clear" onsubmit="return confirm('Remove the parent PIN? Anyone at the screen will be able to change settings.')">
+      <form method="post" action="/settings/pin/clear" data-confirm="Remove the parent PIN? Anyone at the screen will be able to change settings.">
         <button class="btn">Remove PIN</button>
       </form>
     {% endif %}
@@ -121,7 +121,7 @@
           <td>{{ f.name }}</td>
           <td>{{ f.source }}</td>
           <td>
-            <form method="post" action="/settings/feeds/{{ f.id }}/review"{% if f.needs_review %} onsubmit="return confirm('Turn off parent review for {{ f.member_name }}’s {{ f.name }}? Checking an item will mark it done right away, and anything waiting for review counts as done.')"{% endif %}>
+            <form method="post" action="/settings/feeds/{{ f.id }}/review"{% if f.needs_review %} data-confirm="Turn off parent review for {{ f.member_name }}’s {{ f.name }}? Checking an item will mark it done right away, and anything waiting for review counts as done."{% endif %}>
               {% if not f.needs_review %}<input type="hidden" name="review" value="1">{% endif %}
               <button class="switch{% if f.needs_review %} on{% endif %}" role="switch" aria-checked="{{ 'true' if f.needs_review else 'false' }}" aria-label="Parent review for {{ f.member_name }}’s {{ f.name }}">
                 <span class="switch-track" aria-hidden="true"><span class="switch-knob"></span></span>
@@ -136,7 +136,7 @@
           </td>
           <td class="row-actions">
             <form method="post" action="/settings/feeds/{{ f.id }}/refresh"><button class="btn">Refresh</button></form>
-            <form method="post" action="/settings/feeds/{{ f.id }}/delete" onsubmit="return confirm('Remove this feed? {{ f.member_name }}’s Canvas assignments will disappear until it’s added again (check marks are kept).')"><button class="btn">Remove</button></form>
+            <form method="post" action="/settings/feeds/{{ f.id }}/delete" data-confirm="Remove this feed? {{ f.member_name }}’s Canvas assignments will disappear until it’s added again (check marks are kept)."><button class="btn">Remove</button></form>
           </td>
         </tr>
       {% endfor %}
@@ -177,7 +177,7 @@
         <p>Connected as <strong>{{ account.email or 'Google account' }}</strong></p>
         <div class="row-actions">
           <form method="post" action="/settings/google/sync"><button class="btn">Sync now</button></form>
-          <form method="post" action="/auth/google/disconnect" onsubmit="return confirm('Disconnect Google? Google events will disappear from the screen until you reconnect.')">
+          <form method="post" action="/auth/google/disconnect" data-confirm="Disconnect Google? Google events will disappear from the screen until you reconnect.">
             <button class="btn">Disconnect</button>
           </form>
         </div>
@@ -261,7 +261,7 @@
           </td>
           <td class="row-actions">
             {% if cal.url %}<form method="post" action="/settings/ics/{{ cal.id }}/refresh"><button class="btn">Refresh</button></form>{% endif %}
-            <form method="post" action="/settings/ics/{{ cal.id }}/delete" onsubmit="return confirm('Remove “{{ cal.name }}” and its events from the screen?')"><button class="btn">Remove</button></form>
+            <form method="post" action="/settings/ics/{{ cal.id }}/delete" data-confirm="Remove “{{ cal.name }}” and its events from the screen?"><button class="btn">Remove</button></form>
           </td>
         </tr>
       {% endfor %}
