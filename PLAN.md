@@ -21,8 +21,8 @@
 | 17 | Homework remembers the last student tab | Done |
 | 18 | Homework month view: check off and change statuses from the day sheet | Done |
 | 19 | Edit chores and to-dos; reorder chores | Done |
-| 20 | Meals: saved recipes to reuse | Next (batch 19–22) |
-| 21 | RSS feeds parsed with `defusedxml` | |
+| 20 | Meals: saved recipes to reuse | Done |
+| 21 | RSS feeds parsed with `defusedxml` | Next (batch 19–22) |
 | 22 | On-screen keyboard: long-press accents and emoji | |
 | 23 | First Canvas sync doesn't flood Overdue with old items | |
 | 24 | Recurring Google events: "This and following events" | |
@@ -164,6 +164,14 @@ Order of 14 and 17–27 set 2026-12-15; 16 added first on 2026-12-17 when the tu
 **20. Saved recipes**
 - Keep meals as recipes (name, ingredients) to pick when planning a week; ingredients still
   go to the shopping list.
+- Done: "Use a recipe" in the meal sheet fills in the name and ingredients, which can be
+  changed before saving. "Save as a recipe too" keeps a meal as a recipe, updating the one
+  with the same name. Meals → Recipes lists, adds, edits and deletes them; anyone can, like
+  the rest of Meals. Planning copies the recipe, so editing or deleting it later leaves
+  planned meals alone.
+- Found while checking, and fixed: delete confirmations (chores, family members, calendars)
+  broke when the name had an apostrophe, so it was deleted without asking. Forms now carry
+  the question in `data-confirm` and app.js asks it.
 
 **21. `defusedxml` for RSS**
 - Parse sayings feeds with `defusedxml` instead of the standard library parser.

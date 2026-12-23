@@ -344,9 +344,14 @@ def _slot(slot: str) -> str:
 
 
 def meal_form(request: Request, db: sqlite3.Connection, day: date, slot: str,
-              notice: str = "") -> HTMLResponse:
+              notice: str = "", recipe: hh.Recipe | None = None) -> HTMLResponse:
+    """The meal sheet's body; with `recipe`, filled in from it but not saved yet."""
+    meal = hh.get_meal(db, day, slot)
+    if recipe:
+        meal = hh.Meal(day, slot, recipe.name, recipe.ingredients)
     return templates.TemplateResponse(request, "partials/meal_form.html", {
-        "day": day, "slot": slot, "meal": hh.get_meal(db, day, slot), "notice": notice,
+        "day": day, "slot": slot, "meal": meal, "notice": notice,
+        "recipes": hh.load_recipes(db), "picked": recipe,
     })
 
 
@@ -355,9 +360,13 @@ def edit_meal(
     request: Request,
     day: date,
     slot: str,
+    recipe: int | None = None,
     db: sqlite3.Connection = Depends(get_db),
 ) -> HTMLResponse:
-    return meal_form(request, db, day, _slot(slot))
+    picked = hh.get_recipe(db, recipe) if recipe is not None else None
+    if recipe is not None and picked is None:
+        raise HTTPException(404)
+    return meal_form(request, db, day, _slot(slot), recipe=picked)
 
 
 @router.post("/meals", response_class=HTMLResponse)
@@ -367,10 +376,13 @@ def save_meal(
     slot: Annotated[str, Form()],
     title: Annotated[str, Form(max_length=200)] = "",
     ingredients: Annotated[str, Form(max_length=4000)] = "",
+    as_recipe: Annotated[bool, Form()] = False,
     db: sqlite3.Connection = Depends(get_db),
     settings: Settings = Depends(get_settings),
 ) -> HTMLResponse:
     hh.save_meal(db, day, _slot(slot), title, ingredients)
+    if as_recipe:
+        hh.save_meal_as_recipe(db, title, ingredients)
     return templates.TemplateResponse(request, "partials/meals.html",
                                       meals_context(db, settings, day))
 
@@ -410,3 +422,56 @@ def shop_week(
     return templates.TemplateResponse(request, "partials/meals.html",
                                       meals_context(db, settings, first, _added(n)))
 
+
+
+# ---------- recipes ----------
+
+@router.get("/meals/recipes", response_class=HTMLResponse)
+def recipes_page(
+    request: Request,
+    edit: int | None = None,
+    db: sqlite3.Connection = Depends(get_db),
+    settings: Settings = Depends(get_settings),
+) -> HTMLResponse:
+    return _recipes(request, db, settings, edit)
+
+
+def _recipes(request: Request, db: sqlite3.Connection, settings: Settings,
+             edit: int | None = None, error: str = "", name: str | None = None,
+             ingredients: str | None = None) -> HTMLResponse:
+    """The recipe list and the form, which adds a recipe or changes the one being edited.
+    After an error the form keeps what was typed."""
+    editing = hh.get_recipe(db, edit) if edit is not None else None
+    if name is None:
+        name = editing.name if editing else ""
+        ingredients = "\n".join(editing.ingredients) if editing else ""
+    return templates.TemplateResponse(request, "household_recipes.html", {
+        **page_context(request, db, settings, "household"),
+        "recipes": hh.load_recipes(db), "editing": editing, "section": "meals",
+        "error": error, "name": name, "ingredients": ingredients,
+    }, status_code=422 if error else 200)
+
+
+@router.post("/meals/recipes", response_class=HTMLResponse)
+@router.post("/meals/recipes/{recipe_id}", response_class=HTMLResponse)
+def save_recipe(
+    request: Request,
+    recipe_id: int | None = None,
+    name: Annotated[str, Form(max_length=200)] = "",
+    ingredients: Annotated[str, Form(max_length=4000)] = "",
+    db: sqlite3.Connection = Depends(get_db),
+    settings: Settings = Depends(get_settings),
+):
+    if recipe_id is not None and hh.get_recipe(db, recipe_id) is None:
+        raise HTTPException(404)
+    try:
+        hh.save_recipe(db, name, ingredients, recipe_id)
+    except hh.RecipeError as e:
+        return _recipes(request, db, settings, recipe_id, str(e), name, ingredients)
+    return RedirectResponse("/household/meals/recipes", status_code=303)
+
+
+@router.post("/meals/recipes/{recipe_id}/delete")
+def delete_recipe(recipe_id: int, db: sqlite3.Connection = Depends(get_db)) -> RedirectResponse:
+    hh.delete_recipe(db, recipe_id)
+    return RedirectResponse("/household/meals/recipes", status_code=303)

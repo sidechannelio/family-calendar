@@ -231,6 +231,10 @@ Code: `app/routes/household.py`, `app/services/household.py`.
   **Add ingredients to shopping** puts one meal's ingredients on the shopping list, and the
   button above the grid does the whole week (for the current week, from today on). Items
   already on the list aren't added twice.
+  - Recipes (`/household/meals/recipes`, the **Recipes** button): saved names and
+    ingredients. **Use a recipe** in a meal's sheet fills it in; **Save as a recipe too**
+    keeps that meal as a recipe, updating the one with the same name (any case). Planned
+    meals are copies, so changing or deleting a recipe doesn't change them.
 
 ## Homework (Canvas)
 

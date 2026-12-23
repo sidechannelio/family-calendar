@@ -1,0 +1,49 @@
+{% extends "base.html" %}
+{% block title %}Recipes{% endblock %}
+{% block page_controls %}{% include "partials/household_nav.html" %}{% endblock %}
+{% block body %}
+<main class="settings">
+  <section class="card">
+    <div class="account-row">
+      <h2>Recipes</h2>
+      <a class="btn" href="/household/meals">&#8249; Meal plan</a>
+    </div>
+    {% if recipes %}
+    <ul class="member-list">
+      {% for r in recipes %}
+      <li class="member-row{% if editing and editing.id == r.id %} editing{% endif %}">
+        <span class="chore-manage-name"><b>{{ r.name }}</b>{% if r.ingredients %}<br><span class="hint recipe-items">{{ r.ingredients | join(', ') }}</span>{% endif %}</span>
+        <a class="btn btn-small" href="/household/meals/recipes?edit={{ r.id }}#recipe-form" aria-label="Edit {{ r.name }}">Edit</a>
+        <form method="post" action="/household/meals/recipes/{{ r.id }}/delete" data-confirm="Delete “{{ r.name }}”? Meals already planned stay.">
+          <button class="btn btn-small" aria-label="Delete {{ r.name }}">Delete</button>
+        </form>
+      </li>
+      {% endfor %}
+    </ul>
+    {% else %}
+    <p class="hint">No recipes yet. Add one here, or tick “Save as a recipe too” when planning a meal.</p>
+    {% endif %}
+  </section>
+
+  <section class="card" id="recipe-form">
+    <h2>{% if editing %}Edit “{{ editing.name }}”{% else %}Add a recipe{% endif %}</h2>
+    {% if error %}<p class="notice error" role="alert">{{ error }}</p>{% endif %}
+    <form method="post" action="/household/meals/recipes{% if editing %}/{{ editing.id }}{% endif %}" class="chore-form recipe-form">
+      <label class="opt">Name <input name="name" required maxlength="200" autocomplete="off" placeholder="Tacos" value="{{ name }}"></label>
+      <label>Ingredients <span class="hint">(one per line)</span>
+        <textarea name="ingredients" rows="8" maxlength="4000" placeholder="Tortillas&#10;Ground beef&#10;Cheese">
+{{ ingredients }}</textarea>
+      </label>
+      {% if editing %}
+      <p class="hint">Meals already planned don’t change.</p>
+      <div class="sheet-actions">
+        <a class="btn" href="/household/meals/recipes">Cancel</a>
+        <button class="btn active">Save</button>
+      </div>
+      {% else %}
+      <button class="btn active">Add recipe</button>
+      {% endif %}
+    </form>
+  </section>
+</main>
+{% endblock %}

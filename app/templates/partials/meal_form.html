@@ -3,15 +3,27 @@
     <h2>{{ slot | capitalize }}, {{ day.strftime('%A %B') }} {{ day.day }}</h2>
     <input type="hidden" name="day" value="{{ day.isoformat() }}">
     <input type="hidden" name="slot" value="{{ slot }}">
+    {% if recipes %}
+    <label>Use a recipe <span class="optional">(fills in the meal below)</span>
+      <select data-load-value="/household/meals/edit?day={{ day.isoformat() }}&slot={{ slot }}&recipe=">
+        <option value="">Choose…</option>
+        {% for r in recipes %}<option value="{{ r.id }}"{% if picked and picked.id == r.id %} selected{% endif %}>{{ r.name }}</option>{% endfor %}
+      </select>
+    </label>
+    {% endif %}
     <label>Meal
       <input name="title" maxlength="200" autocomplete="off" value="{{ meal.title if meal else '' }}" placeholder="Tacos">
     </label>
     <label>Ingredients <span class="optional">(one per line)</span>
       <textarea name="ingredients" rows="6" maxlength="4000" placeholder="Tortillas&#10;Ground beef&#10;Cheese">{{ meal.ingredients | join('\n') if meal else '' }}</textarea>
     </label>
+    <label class="recipe-check">
+      <input type="checkbox" name="as_recipe" value="1">
+      <span>Save as a recipe too <span class="optional">(updates the one with the same name)</span></span>
+    </label>
     {% if notice %}<p class="notice" role="status">{{ notice }}</p>{% endif %}
     <div class="sheet-actions">
-      {% if meal and meal.ingredients %}
+      {% if meal and meal.ingredients and not picked %}
       <button type="button" class="btn" data-post="/household/meals/shop?day={{ day.isoformat() }}&slot={{ slot }}">Add ingredients to shopping</button>
       {% endif %}
       <button type="button" class="btn" data-close>Cancel</button>

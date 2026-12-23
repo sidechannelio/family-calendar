@@ -105,6 +105,16 @@
     });
   });
 
+  // A select that loads a fragment for the chosen value (e.g. fill the meal from a recipe).
+  document.addEventListener("change", function (e) {
+    var el = e.target.closest("[data-load-value]");
+    if (!el || !el.value) return;
+    el.classList.remove("failed");
+    swap(el.dataset.loadValue + encodeURIComponent(el.value)).catch(function () {
+      el.classList.add("failed");
+    });
+  });
+
   document.addEventListener("submit", function (e) {
     var form = e.target;
     // The question is plain text in an attribute, never script, so any name is safe in it.

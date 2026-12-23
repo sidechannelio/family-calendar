@@ -352,3 +352,63 @@ def send_to_shopping(conn: sqlite3.Connection, meals) -> int:
     names = [i.replace(",", " ") for meal in meals for i in meal.ingredients]
     return add_shopping(conn, ",".join(names)) if names else 0
 
+
+
+# ---------- recipes ----------
+
+@dataclass(frozen=True)
+class Recipe:
+    id: int
+    name: str
+    ingredients: tuple[str, ...] = ()
+
+
+class RecipeError(ValueError):
+    pass
+
+
+def load_recipes(conn: sqlite3.Connection) -> list[Recipe]:
+    rows = conn.execute("SELECT * FROM recipes ORDER BY name").fetchall()
+    return [Recipe(r["id"], r["name"], _ingredients(r["ingredients"])) for r in rows]
+
+
+def get_recipe(conn: sqlite3.Connection, recipe_id: int) -> Recipe | None:
+    return next((r for r in load_recipes(conn) if r.id == recipe_id), None)
+
+
+def save_recipe(conn: sqlite3.Connection, name: str, ingredients: str,
+                recipe_id: int | None = None) -> None:
+    """Add a recipe, or change the one with `recipe_id`. Names are unique, in any case."""
+    name = clean(name)
+    if not name:
+        raise RecipeError("Give the recipe a name")
+    stored = "\n".join(_ingredients(ingredients))
+    try:
+        with conn:
+            if recipe_id is None:
+                conn.execute("INSERT INTO recipes (name, ingredients) VALUES (?, ?)",
+                             (name, stored))
+            else:
+                conn.execute("UPDATE recipes SET name = ?, ingredients = ? WHERE id = ?",
+                             (name, stored, recipe_id))
+    except sqlite3.IntegrityError:
+        raise RecipeError(f"There's already a recipe called “{name}”") from None
+
+
+def save_meal_as_recipe(conn: sqlite3.Connection, name: str, ingredients: str) -> None:
+    """Keep a meal as a recipe, updating the one with the same name if there is one. A meal
+    without ingredients never empties a saved recipe."""
+    name, stored = clean(name), "\n".join(_ingredients(ingredients))
+    if not name:
+        return
+    with conn:
+        conn.execute(
+            "INSERT INTO recipes (name, ingredients) VALUES (?, ?)"
+            " ON CONFLICT (name) DO UPDATE SET name = excluded.name, ingredients ="
+            " CASE excluded.ingredients WHEN '' THEN ingredients ELSE excluded.ingredients END",
+            (name, stored))
+
+
+def delete_recipe(conn: sqlite3.Connection, recipe_id: int) -> None:
+    with conn:
+        conn.execute("DELETE FROM recipes WHERE id = ?", (recipe_id,))

@@ -912,6 +912,16 @@ html.dimmed dialog[open]:has(#osk.open) { filter: none; }
 .meal-cell:active { background: var(--line); }
 .meal-title { font-weight: 650; font-size: 1.05rem; line-height: 1.25; overflow-wrap: anywhere; }
 .meal-add { margin: auto; color: var(--muted); font-size: 2rem; }
+.sheet .recipe-check { display: flex; align-items: center; gap: 12px; min-height: 48px; }
+.recipe-check input { width: 32px; height: 32px; min-height: 0; margin: 0; flex: none; accent-color: var(--accent); }
+.recipe-items { overflow-wrap: anywhere; }
+.recipe-form label { font-weight: 650; }
+.recipe-form label .hint { font-weight: 400; }
+.recipe-form textarea {
+  display: block; width: 100%; margin-top: 6px; padding: 12px 16px; font: inherit; font-size: 1.1rem;
+  line-height: 1.4; resize: vertical; border: 2px solid var(--line); border-radius: 12px;
+  background: var(--surface); color: var(--text);
+}
 .meal-form .hint { margin: 8px 0 0; }
 .hh-head .weeknav { flex: 1; }
 .hh-head .weeknav .hh-title { margin: 0 0 0 12px; }

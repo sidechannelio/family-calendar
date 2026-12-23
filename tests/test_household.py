@@ -315,3 +315,69 @@ def test_meal_sheet_and_shop_week(hclient):
     assert "Everything is already on the shopping list" in r.text
     shopping = hclient.get("/household/lists").text
     assert "Leeks" in shopping and "Penne" not in shopping
+
+
+# ---------- recipes ----------
+
+def test_recipes_are_unique_by_name_and_sorted(db):
+    hh.save_recipe(db, " Tacos ", "Tortillas\n\n Beef ")
+    hh.save_recipe(db, "chili", "Beans")
+    chili, tacos = hh.load_recipes(db)
+    assert chili.name == "chili" and tacos.ingredients == ("Tortillas", "Beef")
+    with pytest.raises(hh.RecipeError, match="already a recipe"):
+        hh.save_recipe(db, "TACOS", "")
+    with pytest.raises(hh.RecipeError, match="already a recipe"):
+        hh.save_recipe(db, "tacos", "", chili.id)
+    with pytest.raises(hh.RecipeError, match="a name"):
+        hh.save_recipe(db, "  ", "Beans")
+    hh.save_recipe(db, "Chili", "Beans\nOnion", chili.id)  # its own name, new case
+    assert hh.get_recipe(db, chili.id).ingredients == ("Beans", "Onion")
+
+
+def test_saving_a_meal_as_a_recipe_updates_the_same_name(db):
+    hh.save_meal_as_recipe(db, "Tacos", "Tortillas")
+    hh.save_meal_as_recipe(db, "tacos", "Tortillas\nBeef")
+    hh.save_meal_as_recipe(db, "Tacos", "")  # nothing typed: the saved ingredients stay
+    hh.save_meal_as_recipe(db, " ", "Beef")
+    [tacos] = hh.load_recipes(db)
+    assert tacos.name == "Tacos" and tacos.ingredients == ("Tortillas", "Beef")
+
+
+def test_plan_a_meal_from_a_recipe(hclient):
+    meal = {"day": "2026-12-16", "slot": "dinner"}
+    edit = "/household/meals/edit?day=2026-12-17&slot=dinner"
+    assert "Use a recipe" not in hclient.get(edit).text  # none yet
+    hclient.post("/household/meals", data={**meal, "title": "Soup", "ingredients": "Leeks"})
+    assert "No recipes yet" in hclient.get("/household/meals/recipes").text
+    hclient.post("/household/meals", data={**meal, "title": "Soup", "ingredients": "Leeks",
+                                           "as_recipe": "1"})
+    rid = re.search(r"\?edit=(\d+)", hclient.get("/household/meals/recipes").text).group(1)
+
+    # Picking fills in the sheet; nothing is planned until it's saved, so there's no
+    # button yet to send that meal's ingredients to the shopping list.
+    sheet = hclient.get(f"{edit}&recipe={rid}").text
+    assert 'value="Soup"' in sheet and ">Leeks</textarea>" in sheet
+    assert f'<option value="{rid}" selected>' in sheet and "/meals/shop?" not in sheet
+    assert 'value="Soup"' not in hclient.get(edit).text
+    assert hclient.get(f"{edit}&recipe=999").status_code == 404
+
+    # Changing or deleting the recipe leaves the planned meal alone.
+    hclient.post(f"/household/meals/recipes/{rid}", data={"name": "Stew", "ingredients": "Beef"})
+    hclient.post(f"/household/meals/recipes/{rid}/delete")
+    sheet = hclient.get("/household/meals/edit?day=2026-12-16&slot=dinner").text
+    assert 'value="Soup"' in sheet and ">Leeks</textarea>" in sheet
+
+
+def test_recipes_page(hclient):
+    url = "/household/meals/recipes"
+    r = hclient.post(url, data={"name": "Shepherd's pie", "ingredients": "Lamb\nPotatoes"})
+    assert "Lamb, Potatoes" in r.text
+    assert 'data-confirm="Delete “Shepherd&#39;s pie”?' in r.text
+    rid = re.search(r"\?edit=(\d+)", r.text).group(1)
+    assert "Lamb\nPotatoes</textarea>" in hclient.get(f"{url}?edit={rid}").text
+
+    # A name that's taken: the message, and what was typed is kept.
+    r = hclient.post(url, data={"name": "shepherd's PIE", "ingredients": "Beef"})
+    assert r.status_code == 422 and "already a recipe" in r.text and "Beef</textarea>" in r.text
+    assert hclient.post(f"{url}/999", data={"name": "x"}).status_code == 404
+    assert "No recipes yet" in hclient.post(f"{url}/{rid}/delete").text
