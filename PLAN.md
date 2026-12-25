@@ -22,8 +22,8 @@
 | 18 | Homework month view: check off and change statuses from the day sheet | Done |
 | 19 | Edit chores and to-dos; reorder chores | Done |
 | 20 | Meals: saved recipes to reuse | Done |
-| 21 | RSS feeds parsed with `defusedxml` | Next (batch 19–22) |
-| 22 | On-screen keyboard: long-press accents and emoji | |
+| 21 | RSS feeds parsed with `defusedxml` | Done |
+| 22 | On-screen keyboard: long-press accents and emoji | Next (batch 19–22) |
 | 23 | First Canvas sync doesn't flood Overdue with old items | |
 | 24 | Recurring Google events: "This and following events" | |
 | 25 | Google edits: detect conflicting changes (etag) instead of last-write-wins | |
@@ -175,6 +175,9 @@ Order of 14 and 17–27 set 2026-12-15; 16 added first on 2026-12-17 when the tu
 
 **21. `defusedxml` for RSS**
 - Parse sayings feeds with `defusedxml` instead of the standard library parser.
+- Done: a feed that declares its own entities is refused with a message (Settings) or keeps
+  the last good entries (background refresh). A plain DOCTYPE, which some old RSS feeds
+  have, is still fine. A feed in an unknown encoding is now an error message, not a crash.
 
 **22. Keyboard accents and emoji**
 - Long-press a letter for accented versions; an emoji page. Needs an emoji font on the Pi

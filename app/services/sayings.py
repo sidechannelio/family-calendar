@@ -16,10 +16,12 @@ import json
 import logging
 import re
 import sqlite3
-import xml.etree.ElementTree as ET
 from collections.abc import Callable
 from dataclasses import dataclass
 from datetime import date, datetime, timedelta
+
+from defusedxml import DefusedXmlException
+from defusedxml import ElementTree as ET
 
 from app.services.timeutil import parse_utc_str, to_utc_str
 from app.sync.canvas import fetch
@@ -75,7 +77,10 @@ def parse_feed(data: bytes, mode: str) -> list[Saying]:
         raise SayingError("The feed is larger than 1 MB")
     try:
         root = ET.fromstring(data)
-    except ET.ParseError as e:
+    except DefusedXmlException as e:
+        # Entities can blow up to gigabytes or point at local files; feeds don't need them.
+        raise SayingError("That feed uses XML features that aren't safe to read") from e
+    except (ET.ParseError, ValueError, LookupError) as e:  # the last two: odd encodings
         raise SayingError("That link isn't an RSS or Atom feed") from e
     sayings = []
     for entry in root.iter():

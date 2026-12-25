@@ -121,6 +121,34 @@ def test_rss_quotes_and_atom_riddles(db):
         sayings.set_feed(db, "ftp://x", sayings.QUOTE, NOW)
 
 
+def test_feeds_with_entities_are_refused(db):
+    bomb = (b'<!DOCTYPE rss [<!ENTITY a "haha"><!ENTITY b "&a;&a;&a;">]>'
+            b"<rss><channel><item><title>x</title><description>&b;</description></item>"
+            b"</channel></rss>")
+    local_file = bomb.replace(b'<!ENTITY a "haha">', b'<!ENTITY a SYSTEM "file:///etc/passwd">')
+    for data in (bomb, local_file):
+        with pytest.raises(sayings.SayingError, match="aren't safe"):
+            sayings.parse_feed(data, sayings.QUOTE)
+
+    # A feed that turns bad later keeps the last good entries.
+    sayings.set_feed(db, "https://q.example/rss", sayings.QUOTE, NOW,
+                     FakeWeb({"https://q.example/": RSS}))
+    assert not sayings.refresh(db, NOW, FakeWeb({"https://q.example/": bomb}), force=True)
+    assert len(sayings._candidates(sayings.source(db))) == 2
+    assert "aren't safe" in sayings.source(db)["last_error"]
+
+
+def test_feed_doctype_and_encodings():
+    # Old RSS feeds have a DOCTYPE without entities of their own.
+    old = RSS.replace(b'<rss version', b'<!DOCTYPE rss PUBLIC "-//Netscape//DTD RSS 0.91//EN"'
+                      b' "http://my.netscape.com/publish/formats/rss-0.91.dtd"><rss version')
+    assert len(sayings.parse_feed(old, sayings.QUOTE)) == 2
+    for encoding in (b"nonsense-1", b"shift_jis"):
+        with pytest.raises(sayings.SayingError, match="isn't an RSS"):
+            sayings.parse_feed(RSS.replace(b'"1.0"', b'"1.0" encoding="' + encoding + b'"'),
+                               sayings.QUOTE)
+
+
 def test_feed_refreshes_every_few_hours(db):
     web = FakeWeb({"https://q.example/": RSS})
     sayings.set_feed(db, "https://q.example/rss", sayings.QUOTE, NOW, web)
