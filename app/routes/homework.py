@@ -9,7 +9,7 @@ from datetime import UTC, date, datetime, timedelta
 from typing import Annotated
 
 from fastapi import APIRouter, Depends, Form, HTTPException, Query, Request
-from fastapi.responses import HTMLResponse, Response
+from fastapi.responses import HTMLResponse, RedirectResponse, Response
 
 from app.config import Settings
 from app.deps import get_db, get_settings, parent_state, require_parent, templates
@@ -334,6 +334,51 @@ def review_page(
         **page_context(request, db, settings, "homework"),
         **review_context(db, settings),
     })
+
+
+def _catch_up(db: sqlite3.Connection, settings: Settings, feed: int
+              ) -> tuple[sqlite3.Row, list[hw.HomeworkItem]]:
+    row = db.execute("SELECT f.id, f.name, m.id AS member_id, m.name AS member_name, m.color"
+                     " FROM homework_feeds f JOIN members m ON m.id = f.member_id"
+                     " WHERE f.id = ?", (feed,)).fetchone()
+    if row is None:
+        raise HTTPException(404)
+    return row, hw.catch_up_items(db, feed, local_today(settings.tz), settings.tz,
+                                  overdue_days=settings.homework_overdue_days)
+
+
+@router.get("/catch-up", response_class=HTMLResponse, dependencies=[Depends(require_parent)])
+def catch_up_page(
+    request: Request,
+    feed: int,
+    added: bool = False,
+    db: sqlite3.Connection = Depends(get_db),
+    settings: Settings = Depends(get_settings),
+) -> HTMLResponse:
+    """A new feed's "Already done?" list: what was past due before it was added."""
+    row, items = _catch_up(db, settings, feed)
+    return templates.TemplateResponse(request, "homework_catch_up.html", {
+        **page_context(request, db, settings, "homework"),
+        "student": Member(row["member_id"], row["member_name"], row["color"]),
+        "feed_id": row["id"], "feed_name": row["name"], "items": items, "added": added,
+    })
+
+
+@router.post("/catch-up", dependencies=[Depends(require_parent)])
+def save_catch_up(
+    feed: int,
+    done: Annotated[list[int] | None, Form()] = None,
+    shown: Annotated[list[int] | None, Form()] = None,
+    db: sqlite3.Connection = Depends(get_db),
+    settings: Settings = Depends(get_settings),
+) -> RedirectResponse:
+    row, items = _catch_up(db, settings, feed)
+    # A second press, or a list already answered on another screen, changes nothing.
+    if items and shown:
+        now = datetime.now(UTC)
+        hw.finish_catch_up(db, feed, items, set(done or []),
+                           today=local_today(settings.tz, now), now=now)
+    return RedirectResponse(f"/homework?student={row['member_id']}", status_code=303)
 
 
 @router.post("", response_class=HTMLResponse)

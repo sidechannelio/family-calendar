@@ -133,6 +133,7 @@
           <td class="status">
             {% if f.last_error %}<span class="error">{{ f.last_error }}</span><br>{% endif %}
             {{ f.item_count or 0 }} assignments{% if f.updated %} · updated {{ f.updated }}{% endif %}
+            {% if catch_ups[f.id] %}<br><a href="/homework/catch-up?feed={{ f.id }}">Already done? {{ catch_ups[f.id] }} to check</a>{% endif %}
           </td>
           <td class="row-actions">
             <form method="post" action="/settings/feeds/{{ f.id }}/refresh"><button class="btn">Refresh</button></form>

@@ -68,9 +68,12 @@
 
     <section class="hw-section">
       <h2 class="hw-group{% if hw.overdue %} overdue{% endif %}">Overdue{% if hw.overdue %} · {{ hw.overdue | length }}{% endif %}</h2>
+      {% for c in hw.catch_up %}
+      <a class="catch-up" href="/homework/catch-up?feed={{ c.feed_id }}"><b>Already done?</b> {{ c.count }} older assignment{{ '' if c.count == 1 else 's' }} for a parent to check &#8250;</a>
+      {% endfor %}
       {% if hw.overdue %}
       <ul class="hw-list">{% for item in hw.overdue %}{{ item_row(item, overdue=true) }}{% endfor %}</ul>
-      {% else %}
+      {% elif not hw.catch_up %}
       <p class="hw-none">Nothing overdue</p>
       {% endif %}
     </section>

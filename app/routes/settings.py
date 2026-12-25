@@ -88,6 +88,7 @@ def settings_page(
                 " FROM homework_feeds f JOIN members m ON m.id = f.member_id"
                 " ORDER BY m.sort_order, m.name, f.name")
         ],
+        "catch_ups": _catch_up_counts(db, settings),
         "ics_minutes": settings.ics_refresh_minutes,
         "data_dir": str(settings.data_dir),
         "weather_row": db.execute("SELECT * FROM weather").fetchone(),
@@ -165,11 +166,18 @@ async def add_feed(
     if not member.isdigit() or int(member) not in students:
         return _back("Pick which student this feed is for", "feeds")
     try:
-        await asyncio.to_thread(canvas.add_feed, db, int(member), name, url, settings.tz,
-                                needs_review=bool(review))
+        feed_id = await asyncio.to_thread(canvas.add_feed, db, int(member), name, url,
+                                          settings.tz, needs_review=bool(review))
     except canvas.FeedError as e:
         return _back(f"Couldn't add the feed: {e}", "feeds")
+    if feed_id in _catch_up_counts(db, settings):
+        return RedirectResponse(f"/homework/catch-up?feed={feed_id}&added=1", status_code=303)
     return _back("Homework feed added", "feeds")
+
+
+def _catch_up_counts(db: sqlite3.Connection, settings: Settings) -> dict[int, int]:
+    return {c.feed_id: c.count for c in hw.catch_ups(
+        db, local_today(settings.tz), overdue_days=settings.homework_overdue_days)}
 
 
 @router.post("/settings/feeds/{feed_id}/refresh")

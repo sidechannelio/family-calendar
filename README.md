@@ -268,6 +268,11 @@ handled:
   "Couldn't reach Canvas · showing data from 2 h ago". Tap that line to retry.
 - The feed has **no submission status**, so "overdue" means past due and not checked off
   (or marked) on this screen.
+- So a **new feed** doesn't fill Overdue with old work: what was already past due when it
+  was added (as far back as Overdue goes) waits on a one-time **Already done?** list
+  (`/homework/catch-up`, parent PIN), which opens right after adding the feed. Everything
+  starts ticked; untick what's still missing and save. Ticked items become Completed, the
+  rest go to Overdue. Until then a notice in the Overdue column (and Settings) links to it.
 - The feed URL is a secret: it's stored only in the database, never shown again in
   Settings (only its host) and never logged; errors are redacted.
 - Removing a feed removes its assignments from the screen but keeps statuses, so

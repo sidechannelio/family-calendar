@@ -24,8 +24,8 @@
 | 20 | Meals: saved recipes to reuse | Done |
 | 21 | RSS feeds parsed with `defusedxml` | Done |
 | 22 | On-screen keyboard: long-press accents and emoji | Done |
-| 23 | First Canvas sync doesn't flood Overdue with old items | Next |
-| 24 | Recurring Google events: "This and following events" | |
+| 23 | First Canvas sync doesn't flood Overdue with old items | Done |
+| 24 | Recurring Google events: "This and following events" | Next |
 | 25 | Google edits: detect conflicting changes (etag) instead of last-write-wins | |
 | 26 | Screensaver content shifts now and then (OLED burn-in) | |
 | 27 | Hardware dimming: drive the Pi display's backlight | |
@@ -195,6 +195,9 @@ Order of 14 and 17–27 set 2026-12-15; 16 added first on 2026-12-17 when the tu
   HOMEWORK_OVERDUE_DAYS) all show as overdue until checked off.
 - Option to decide: items already past due when a feed is first added start as Completed
   (or hidden), or a one-time "Already done?" list lets a parent clear them in one go.
+- Done, with the list: `homework_feeds.catch_up_before` holds the day the feed was added;
+  its past-due items with no status stay out of Overdue and the tab badges until a parent
+  answers. Feeds added before this are left alone. The month view still shows them as late.
 
 **24. "This and following events"**
 - Third choice when editing or deleting a recurring Google event: split the series at this

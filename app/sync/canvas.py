@@ -243,9 +243,10 @@ def add_feed(conn: sqlite3.Connection, member_id: int, name: str, url: str, tz: 
         raise FeedError(f"Couldn't download that link ({_redact(e, url)})") from None
     with conn:
         feed_id = conn.execute(
-            "INSERT INTO homework_feeds (member_id, name, url, created_at, needs_review)"
-            " VALUES (?, ?, ?, ?, ?)",
-            (member_id, name, url, to_utc_str(now), int(needs_review)),
+            "INSERT INTO homework_feeds (member_id, name, url, created_at, needs_review,"
+            " catch_up_before) VALUES (?, ?, ?, ?, ?, ?)",
+            (member_id, name, url, to_utc_str(now), int(needs_review),
+             now.astimezone(tz).date().isoformat()),
         ).lastrowid
     apply_feed(conn, feed_id, items, now)
     return feed_id
@@ -259,7 +260,7 @@ def remove_feed(conn: sqlite3.Connection, feed_id: int) -> None:
         conn.execute("DELETE FROM homework_feeds WHERE id = ?", (feed_id,))
 
 
-def adopt_env_feed(conn: sqlite3.Connection, url: str) -> int | None:
+def adopt_env_feed(conn: sqlite3.Connection, url: str, today: date) -> int | None:
     """One-time move of CANVAS_ICS_URL (from .env) into a homework feed for the first
     student, along with homework and check marks saved before feeds had students.
     Returns the new feed id, or None if there's nothing to do yet."""
@@ -293,6 +294,9 @@ def adopt_env_feed(conn: sqlite3.Connection, url: str) -> int | None:
                  old["item_count"], feed_id),
             )
             conn.execute("DELETE FROM sync_status WHERE source = ?", (SOURCE,))
+        else:  # never synced before, so its past work hasn't been gone through
+            conn.execute("UPDATE homework_feeds SET catch_up_before = ? WHERE id = ?",
+                         (today.isoformat(), feed_id))
         conn.execute("INSERT INTO app_settings (key, value) VALUES ('canvas_env_adopted', '1')")
     log.info("moved CANVAS_ICS_URL into a homework feed (Settings)")
     return feed_id

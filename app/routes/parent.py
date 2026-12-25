@@ -22,7 +22,8 @@ def set_parent_cookie(resp: Response, request: Request, token: str) -> None:
                     secure=request.url.scheme == "https")
 
 
-PAGE_NAMES = {"/settings": "Settings", "/homework/review": "Homework review"}
+PAGE_NAMES = {"/settings": "Settings", "/homework/review": "Homework review",
+              "/homework/catch-up": "Already done?"}
 
 
 def safe_next(raw: str) -> str:

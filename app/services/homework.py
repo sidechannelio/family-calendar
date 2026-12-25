@@ -23,6 +23,14 @@ _NEEDS_REVIEW = (
     "COALESCE((SELECT f.needs_review FROM homework_feeds f WHERE f.id = h.feed_id),"
     " (SELECT MAX(f.needs_review) FROM homework_feeds f WHERE f.member_id = h.member_id), 1)"
 )
+# Past due before its feed was added, with nobody having said yet whether it was done: kept
+# out of Overdue until a parent goes through the feed's "Already done?" list.
+_CATCH_UP = (
+    "(NOT EXISTS (SELECT 1 FROM homework_status s"
+    "  WHERE s.member_id = h.member_id AND s.item_key = h.item_key)"
+    " AND EXISTS (SELECT 1 FROM homework_feeds f"
+    "  WHERE f.id = h.feed_id AND h.due_date < f.catch_up_before))"
+)
 
 SUBMITTED, BLOCKED, LOCKED, EXPIRED, COMPLETED = (
     "submitted", "blocked", "locked", "expired", "completed")
@@ -79,12 +87,21 @@ class SyncInfo:
     warning: bool  # data may be out of date
 
 
+@dataclass(frozen=True)
+class CatchUp:
+    """A feed whose "Already done?" list is still waiting for a parent."""
+    feed_id: int
+    member_id: int
+    count: int
+
+
 @dataclass
 class HomeworkPanel:
     overdue: list[HomeworkItem] = field(default_factory=list)
     today: list[HomeworkItem] = field(default_factory=list)
     upcoming: list[tuple[date, list[HomeworkItem]]] = field(default_factory=list)
     sync: SyncInfo | None = None
+    catch_up: list[CatchUp] = field(default_factory=list)
 
     @property
     def empty(self) -> bool:
@@ -133,7 +150,7 @@ def load_panel(
     last = (today + timedelta(days=upcoming_days)).isoformat()
     sticky = ", ".join(f"'{s}'" for s in STICKY)
     rows = conn.execute(
-        _select(f"h.member_id = ? AND {_VISIBLE} AND h.due_date <= ?"
+        _select(f"h.member_id = ? AND {_VISIBLE} AND NOT {_CATCH_UP} AND h.due_date <= ?"
                 f" AND (h.due_date >= ? OR st.status IN ({sticky}))")
         + " ORDER BY h.due_date, h.due_at IS NULL, h.due_at, h.title",
         (member_id, last, first),
@@ -152,7 +169,43 @@ def load_panel(
         else:
             upcoming.setdefault(item.due_date, []).append(item)
     panel.upcoming = sorted(upcoming.items())
+    panel.catch_up = [c for c in catch_ups(conn, today, overdue_days=overdue_days)
+                      if c.member_id == member_id]
     return panel
+
+
+def catch_ups(conn: sqlite3.Connection, today: date, *, overdue_days: int) -> list[CatchUp]:
+    """Feeds with an unanswered "Already done?" list. Like Overdue, it only goes back
+    `overdue_days`, so a list nobody answers empties as its items get that old."""
+    rows = conn.execute(
+        "SELECT h.feed_id, h.member_id, COUNT(*) AS n FROM homework h"
+        f" WHERE {_VISIBLE} AND {_CATCH_UP} AND h.due_date >= ?"
+        " GROUP BY h.feed_id, h.member_id ORDER BY h.feed_id",
+        ((today - timedelta(days=overdue_days)).isoformat(),),
+    )
+    return [CatchUp(r["feed_id"], r["member_id"], r["n"]) for r in rows]
+
+
+def catch_up_items(conn: sqlite3.Connection, feed_id: int, today: date, tz: tzinfo, *,
+                   overdue_days: int) -> list[HomeworkItem]:
+    """The feed's "Already done?" list, most recent first."""
+    rows = conn.execute(
+        _select(f"h.feed_id = ? AND {_VISIBLE} AND {_CATCH_UP} AND h.due_date >= ?")
+        + " ORDER BY h.due_date DESC, h.course, h.title",
+        (feed_id, (today - timedelta(days=overdue_days)).isoformat()),
+    ).fetchall()
+    return [_item(r, tz) for r in rows]
+
+
+def finish_catch_up(conn: sqlite3.Connection, feed_id: int, items: list[HomeworkItem],
+                    done: set[int], *, today: date, now: datetime) -> None:
+    """A parent's answer: the items in `done` are completed, everything else the feed was
+    holding back becomes ordinary overdue work."""
+    for item in items:
+        if item.id in done:
+            set_status(conn, item, COMPLETED, today=today, parent=True, now=now)
+    with conn:
+        conn.execute("UPDATE homework_feeds SET catch_up_before = NULL WHERE id = ?", (feed_id,))
 
 
 def load_month(
@@ -190,6 +243,7 @@ def student_tabs(
         f"  AND {_VISIBLE} AND h.due_date BETWEEN ? AND ?"
         "  AND NOT EXISTS (SELECT 1 FROM homework_status st"
         "   WHERE st.member_id = h.member_id AND st.item_key = h.item_key)"
+        f"  AND NOT {_CATCH_UP}"
         " WHERE m.is_student = 1 GROUP BY m.id ORDER BY m.sort_order, m.name",
         (today.isoformat(), today.isoformat(),
          (today - timedelta(days=overdue_days)).isoformat(), today.isoformat()),

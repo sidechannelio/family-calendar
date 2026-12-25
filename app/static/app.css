@@ -638,6 +638,15 @@ a.btn { text-decoration: none; display: inline-flex; align-items: center; gap: 8
 .history-title { font-size: 0.95rem; margin: 16px 0 6px; color: var(--muted); }
 .history { margin: 0; padding-left: 20px; font-size: 0.85rem; color: var(--muted); }
 
+/* "Already done?": a new feed's past work, gone through once by a parent. */
+.catch-up {
+  display: block; margin-bottom: 8px; padding: 14px 16px; border: 2px solid var(--highlight);
+  border-radius: 12px; background: var(--today); color: var(--text); text-decoration: none;
+}
+.catch-up-list { list-style: none; margin: 0 0 16px; padding: 0; }
+.catch-up-row { display: flex; align-items: center; gap: 16px; min-height: var(--touch); padding: 8px 0; border-top: 2px solid var(--line); cursor: pointer; }
+.catch-up-row input { width: 32px; height: 32px; flex: none; accent-color: var(--accent); }
+
 .review-main { grid-row: 2 / 4; overflow-y: auto; padding: 0 24px 32px; user-select: text; }
 .review-head { display: flex; align-items: center; gap: 20px; margin-bottom: 16px; }
 .review-head h1 { margin: 0; font-size: 1.7rem; }
@@ -646,7 +655,7 @@ a.btn { text-decoration: none; display: inline-flex; align-items: center; gap: 8
 .review-list { list-style: none; margin: 0; padding: 0; }
 .review-row { display: flex; align-items: center; gap: 16px; padding: 10px 0; border-top: 2px solid var(--line); }
 .review-row .hw-text { flex: 1; }
-.review-row .btn { font: inherit; font-weight: 650; cursor: pointer; }
+.review-row .btn, .review-card .sheet-actions .btn { font: inherit; font-weight: 650; cursor: pointer; }
 .completed .hw-item .btn-small { align-self: center; font: inherit; font-weight: 650; cursor: pointer; }
 .switch {
   display: inline-flex; align-items: center; gap: 10px; min-height: 52px; padding: 0 4px;

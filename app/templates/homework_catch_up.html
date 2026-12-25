@@ -1,0 +1,37 @@
+{% extends "base.html" %}
+{% block title %}Already done?{% endblock %}
+{% block body %}
+<main class="review-main">
+  <div class="review-head">
+    <a class="btn" href="/homework?student={{ student.id }}">&#8249; Homework</a>
+    <h1>Already done?</h1>
+  </div>
+  {% if added %}<p class="notice" role="status">Homework feed added.</p>{% endif %}
+  <section class="card review-card" style="--c: {{ student.color }}">
+    <h2><span class="swatch" style="--c: {{ student.color }}"></span>{{ student.name }} · {{ feed_name }}</h2>
+    {% if items %}
+    <p>These were already past due when the feed was added. Canvas doesn’t say what was turned in, so <strong>untick anything still missing</strong>. The ticked ones are marked completed, and the rest go to Overdue.</p>
+    <form method="post" action="/homework/catch-up?feed={{ feed_id }}">
+      <ul class="catch-up-list">
+        {% for item in items %}
+        <li><label class="catch-up-row">
+          <input type="checkbox" name="done" value="{{ item.id }}" checked>
+          <input type="hidden" name="shown" value="{{ item.id }}">
+          <span class="hw-text">
+            <span class="hw-title">{{ item.title }}</span>
+            <span class="hw-meta">Due {{ item.due_date.strftime('%a %b') }} {{ item.due_date.day }}{% if item.course %} · {{ item.course }}{% endif %}</span>
+          </span>
+        </label></li>
+        {% endfor %}
+      </ul>
+      <div class="sheet-actions">
+        <a class="btn" href="/homework?student={{ student.id }}">Later</a>
+        <button class="btn active">Save</button>
+      </div>
+    </form>
+    {% else %}
+    <p class="hw-none">Nothing left to check here.</p>
+    {% endif %}
+  </section>
+</main>
+{% endblock %}

@@ -62,7 +62,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
             app.state.settings = prefs.load(conn, settings)
             env_url = settings.canvas_ics_url.get_secret_value()
             if env_url:
-                canvas.adopt_env_feed(conn, env_url)
+                canvas.adopt_env_feed(conn, env_url, local_today(settings.tz))
             if settings.seed_sample_data:
                 count = sample.seed(conn, settings.tz, local_today(settings.tz))
                 log.info("seeded %d sample events", count)
