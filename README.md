@@ -359,8 +359,16 @@ Text on light colors (like Banana) switches to dark automatically.
 - Tap an event for details; **Edit** and **Delete** appear for events on writable Google
   calendars. Calendars from .ics links/files and read-only calendars are view-only.
 - **Repeating events change only the tapped occurrence by default.** The edit form asks
-  "Only this event / Every event in the series" with "Only this event" pre-selected, and
-  delete offers separate "Delete this one" / "Delete series" buttons, each confirmed.
+  "Only this event / This and following events / Every event in the series" with "Only this
+  event" pre-selected, and delete offers a button for each, all confirmed.
+- **This and following** ends the series before the tapped event and continues it as a new
+  one with the changes (`app/google/split.py`, `_change_following` in
+  `app/google/writes.py`). Later events that were changed or deleted on their own stay that
+  way: whatever was different about them (time, place, notes…) is put on the new series, and
+  the rest follows the edit. The old series is ended last, so an error partway leaves it as
+  it was. It can't change the day or switch between all-day and timed, and it's refused for
+  series organized by someone else or with unusual rules. Guests aren't emailed.
+  Deleting this and following removes the changed ones too.
 - Whole-series edits keep the series' dates and change the title, place, color and (for
   timed series) the time of day and length. Switching a series between all-day and timed
   must be done one event at a time.

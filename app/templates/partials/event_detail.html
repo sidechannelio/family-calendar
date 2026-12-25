@@ -13,6 +13,8 @@
       {% if event.series_id %}
         <button type="button" class="btn" data-post="/events/{{ event.id }}/delete?scope=series"
                 data-confirm="Delete EVERY event in this repeating series?">Delete series</button>
+        <button type="button" class="btn" data-post="/events/{{ event.id }}/delete?scope=following"
+                data-confirm="Delete this event and EVERY later one in the series, including any you changed?">Delete this and following</button>
         <button type="button" class="btn" data-post="/events/{{ event.id }}/delete"
                 data-confirm="Delete just this one event?">Delete this one</button>
       {% else %}

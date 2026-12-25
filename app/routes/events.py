@@ -143,7 +143,7 @@ async def update(
 ) -> Response:
     row = _event(db, event_id)
     form = await request.form()
-    scope = "series" if form.get("scope") == "series" else "one"
+    scope = _scope(form.get("scope"))
     try:
         inp = _parse(form)
         await asyncio.to_thread(writes.update, db, settings, transport, row, inp, scope)
@@ -161,7 +161,7 @@ async def delete(
     transport=Depends(get_transport),
 ) -> Response:
     row = _event(db, event_id)
-    scope = "series" if request.query_params.get("scope") == "series" else "one"
+    scope = _scope(request.query_params.get("scope"))
     try:
         await asyncio.to_thread(writes.delete, db, settings, transport, row, scope)
     except writes.WriteError as e:
@@ -172,6 +172,10 @@ async def delete(
 
 
 # ---------- helpers ----------
+
+def _scope(raw) -> writes.Scope:
+    return raw if raw in ("following", "series") else "one"
+
 
 def _parse(form) -> writes.EventInput:
     def get(name: str) -> str:

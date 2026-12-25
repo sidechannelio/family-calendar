@@ -14,7 +14,8 @@
     {% if event and event.series_id %}
     <fieldset class="scope">
       <legend>This is a repeating event. Change…</legend>
-      <label><input type="radio" name="scope" value="one"{% if scope != 'series' %} checked{% endif %}> Only this event</label>
+      <label><input type="radio" name="scope" value="one"{% if scope not in ('following', 'series') %} checked{% endif %}> Only this event</label>
+      <label><input type="radio" name="scope" value="following"{% if scope == 'following' %} checked{% endif %}> <span>This and following events <span class="optional">(later ones you changed keep their changes)</span></span></label>
       <label><input type="radio" name="scope" value="series"{% if scope == 'series' %} checked{% endif %}> Every event in the series</label>
     </fieldset>
     {% endif %}

@@ -278,10 +278,12 @@ def test_sheet_routes(gsettings, fake):
 
         form = c.get(f"/events/{event_id}/edit").text
         assert 'name="scope" value="one" checked' in form
+        assert 'value="following"' in form and "Delete this and following" in detail
 
         bad = c.post(f"/events/{event_id}", data={
             "title": "Soccer", "start_date": "2026-12-14", "end_date": "2026-12-14",
-            "start_time": "19:00", "end_time": "18:00"})
+            "start_time": "19:00", "end_time": "18:00", "scope": "following"})
+        assert 'value="following" checked' in bad.text  # keeps the choice
         assert "X-Reload" not in bad.headers and "has to end after" in bad.text
 
         ok = c.post(f"/events/{event_id}", data={

@@ -77,6 +77,8 @@ class FakeGoogle:
                     return self._create(cal, json_body or {})
                 return self._events(cal, params)
             event_id = unquote(tail.lstrip("/"))
+            if method == "GET":
+                return self._get(cal, event_id)
             if method == "PATCH":
                 return self._patch(cal, event_id, json_body or {})
             if method == "DELETE":
@@ -84,6 +86,14 @@ class FakeGoogle:
         return Response(404, {"error": {"message": "not found"}})
 
     # --- writes (mirroring how Google treats instance ids of recurring events) ---
+
+    def _get(self, cal: str, event_id: str) -> Response:
+        if event_id in self.events[cal]:
+            return Response(200, copy.deepcopy(self.events[cal][event_id][1]))
+        master = self._master_for(cal, event_id)
+        if master is None:
+            return Response(404, {"error": {"message": "not found"}})
+        return Response(200, copy.deepcopy(self._exception_from(master, event_id)))
 
     def _create(self, cal: str, body: dict) -> Response:
         item = {"id": f"new{next(self._new_ids)}", **body}
@@ -104,6 +114,9 @@ class FakeGoogle:
         for key, value in body.items():
             if value is None:
                 item.pop(key, None)
+            elif key in ("start", "end"):  # a patch merges objects; null clears a field
+                merged = {**item[key], **value}
+                item[key] = {k: v for k, v in merged.items() if v is not None}
             else:
                 item[key] = value
         self.put(cal, item)

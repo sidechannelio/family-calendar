@@ -25,8 +25,8 @@
 | 21 | RSS feeds parsed with `defusedxml` | Done |
 | 22 | On-screen keyboard: long-press accents and emoji | Done |
 | 23 | First Canvas sync doesn't flood Overdue with old items | Done |
-| 24 | Recurring Google events: "This and following events" | Next |
-| 25 | Google edits: detect conflicting changes (etag) instead of last-write-wins | |
+| 24 | Recurring Google events: "This and following events" | Done |
+| 25 | Google edits: detect conflicting changes (etag) instead of last-write-wins | Next |
 | 26 | Screensaver content shifts now and then (OLED burn-in) | |
 | 27 | Hardware dimming: drive the Pi display's backlight | |
 | 28 | Kiosk: Pi 3 setup script (autostart, hidden cursor, power-loss recovery) | |
@@ -202,6 +202,11 @@ Order of 14 and 17–27 set 2026-12-15; 16 added first on 2026-12-17 when the tu
 **24. "This and following events"**
 - Third choice when editing or deleting a recurring Google event: split the series at this
   occurrence (end the old RRULE with UNTIL, create a new series from here).
+- Decided: later occurrences changed on their own keep their changes (Google resets them on
+  a split, so they're copied to the new series). Deleting "this and following" removes them.
+- Done: new series first, then the one-off changes, and the old series ended last; any
+  failure before that removes the new series again. Only tested against the fake Google in
+  `tests/`: try it once on a throwaway real series.
 
 **25. Google edit conflicts**
 - Send the event's etag with edits (`If-Match`); if Google says it changed, show the latest
