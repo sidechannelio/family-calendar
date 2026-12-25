@@ -182,6 +182,10 @@ localStorage; phones and laptops are never affected.
   fields; `/` and `.com` on link fields). Enter submits the form, ⌨▾ hides it. Inside a
   sheet it moves into the sheet, since an open sheet blocks the rest of the page. The
   field's `inputmode` is set to `none` so no OS keyboard appears on top.
+  - Hold a letter for its accents (é, ñ, ü…), then slide to one or let go and tap it. Some
+    symbols have extras too (`$` → €, `?` → ¿).
+  - 😊 opens the emoji pages (word fields only). The Pi needs an emoji font, or they show as
+    empty boxes: `sudo apt install fonts-noto-color-emoji`, then restart the browser.
 - **Night dimming** and **screen off** (`app/static/screen.js`), set in Settings → Screen:
   dimming lays a black layer over the page; "off" blanks it until tapped. A tap only wakes
   the screen (it doesn't press what's underneath) and keeps it on for `WAKE_MINUTES` after

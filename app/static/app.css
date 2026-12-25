@@ -13,15 +13,15 @@
   --accent: #1F2328;
   --accent-ink: #FFFFFF;    /* text on --accent */
   --tint: #FFFFFF;          /* what member colors are mixed into for tinted cards */
-  --highlight: var(--highlight);     /* today's outline, unlocked parent mode */
-  --danger: var(--danger);
-  --warn: var(--warn);
-  --warn-bg: var(--warn-bg);
-  --info: var(--info);
+  --highlight: #E8B500;     /* today's outline, unlocked parent mode */
+  --danger: #C0392B;
+  --warn: #A15C00;
+  --warn-bg: #FFF1DC;
+  --info: #1F6FB2;
   --ok: #2BA84A;
-  --off: var(--off);           /* switch track when off */
-  --osk-bg: var(--osk-bg);
-  --osk-alt: var(--osk-alt);       /* keyboard function keys */
+  --off: #C9C3B9;           /* switch track when off */
+  --osk-bg: #D9D4CC;
+  --osk-alt: #EEEAE4;       /* keyboard function keys */
   --radius: 14px;
   --touch: 64px;
   color-scheme: light;
@@ -71,6 +71,16 @@
   }
 }
 
+/* Emoji in color from the installed font (nothing is downloaded), even when the text font has
+   its own plain versions. Only real emoji: icons like the gear stay in the text font. */
+@font-face {
+  font-family: "Color Emoji";
+  src: local("Noto Color Emoji"), local("NotoColorEmoji");
+  unicode-range: U+1F000-1FAFF, U+2600-2604, U+2614-2615, U+26A1, U+26BD-26BE, U+26C4-26C8,
+    U+26EA, U+26F2-26FD, U+2702, U+2705, U+2708-270D, U+270F, U+2728, U+2744, U+274C,
+    U+2753-2757, U+2764, U+2B50, U+23E9-23F3, U+200D, U+FE0F;
+}
+
 * { box-sizing: border-box; }
 
 html, body { height: 100%; margin: 0; }
@@ -78,7 +88,7 @@ html, body { height: 100%; margin: 0; }
 body {
   background: var(--bg);
   color: var(--text);
-  font-family: system-ui, -apple-system, "Segoe UI", Roboto, "DejaVu Sans", sans-serif;
+  font-family: "Color Emoji", system-ui, -apple-system, "Segoe UI", Roboto, "DejaVu Sans", sans-serif;
   display: grid;
   grid-template-rows: auto auto 1fr;
   overflow: hidden;
@@ -780,7 +790,7 @@ html.sleeping #screen-sleep { display: block; }
   flex-direction: column;
   gap: 8px;
   user-select: none;
-  touch-action: manipulation;
+  touch-action: none;       /* sliding from a held key to its accents must not scroll */
 }
 #osk.open { display: flex; }
 .osk-row { flex: 1; display: flex; justify-content: center; gap: 8px; }
@@ -801,6 +811,16 @@ html.sleeping #screen-sleep { display: block; }
 .osk-enter { flex-grow: 1.8; max-width: 240px; background: var(--accent); color: var(--accent-ink); font-size: 1.3rem; }
 .osk-space { flex-grow: 5; max-width: 640px; }
 .osk-shift[aria-pressed=true] { background: var(--accent); color: var(--accent-ink); }
+.osk-key.osk-emoji, .osk-cat { background: var(--osk-alt); }
+.osk-cat[aria-pressed=true] { background: var(--accent); }
+.osk-glyph { font-size: 2rem; }
+/* Accents for a held key, in a bar above it. */
+.osk-accents {
+  position: absolute; z-index: 1; display: flex; gap: 6px; padding: 8px; max-width: calc(100% - 16px);
+  background: var(--osk-bg); border: 2px solid var(--accent); border-radius: 14px;
+}
+.osk-accents .osk-key { flex: none; width: 76px; height: 76px; }
+.osk-accents .osk-key.on { background: var(--accent); color: var(--accent-ink); }
 .osk-digits .osk-row { flex: 1; }
 .osk-digits .osk-key { max-width: 200px; }
 /* The digit pad is narrow; keep it centered and leave Hide on its own row. */

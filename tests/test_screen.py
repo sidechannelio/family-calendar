@@ -78,3 +78,10 @@ def test_unknown_theme_is_rejected(client):
                     follow_redirects=False)
     assert "msg=Saved" not in r.headers["location"]
     assert 'data-theme="light"' in client.get("/week").text
+
+
+def test_no_color_is_defined_as_itself(client):
+    """`--danger: var(--danger)` is a cycle: the browser drops the color without a word."""
+    page = client.get("/week").text
+    css = client.get(re.search(r'href="(/static/app.css[^"]*)"', page).group(1)).text
+    assert re.findall(r"(--[\w-]+):\s*var\(\1\)", css) == []

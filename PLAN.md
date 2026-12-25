@@ -23,8 +23,8 @@
 | 19 | Edit chores and to-dos; reorder chores | Done |
 | 20 | Meals: saved recipes to reuse | Done |
 | 21 | RSS feeds parsed with `defusedxml` | Done |
-| 22 | On-screen keyboard: long-press accents and emoji | Next (batch 19–22) |
-| 23 | First Canvas sync doesn't flood Overdue with old items | |
+| 22 | On-screen keyboard: long-press accents and emoji | Done |
+| 23 | First Canvas sync doesn't flood Overdue with old items | Next |
 | 24 | Recurring Google events: "This and following events" | |
 | 25 | Google edits: detect conflicting changes (etag) instead of last-write-wins | |
 | 26 | Screensaver content shifts now and then (OLED burn-in) | |
@@ -182,6 +182,13 @@ Order of 14 and 17–27 set 2026-12-15; 16 added first on 2026-12-17 when the tu
 **22. Keyboard accents and emoji**
 - Long-press a letter for accented versions; an emoji page. Needs an emoji font on the Pi
   (or a small built-in set).
+- Done, with the font on the Pi (`fonts-noto-color-emoji`): emoji from phones and Google
+  show too, which a built-in set wouldn't cover. Hold a letter (or `? ! $ - ' "`) for a bar
+  of accents: slide to one, or let go and tap it. 😊 opens six pages of 31 emoji, nothing
+  newer than 2018. Neither is offered in link, email or password fields.
+- Found while checking, and fixed: since dark mode (13), eight light-theme colors in
+  `app.css` were defined as themselves, so overdue red, warnings, today's outline and the
+  keyboard's background were missing in light mode. Restored from git history.
 
 **23. First Canvas sync**
 - The feed has no submission status, so a new feed's past items (up to
@@ -206,7 +213,7 @@ Order of 14 and 17–27 set 2026-12-15; 16 added first on 2026-12-17 when the tu
 
 **28. Kiosk**
 - Pi 3 setup script: browser autostart on `/?kiosk=1`, hidden cursor, recovery after a
-  power cut.
+  power cut. Installs `fonts-noto-color-emoji` (22).
 
 **29. Harden**
 - DB backups of the `calendar-data` volume (SQLite backup, kept off the server).
